@@ -24,14 +24,14 @@ func TestEntryPicks(t *testing.T) {
 		row("2", a, shrink, 100e8, 400e8),   // +300 億。A 省が続くので後回し
 		row("3", c, shrink, 1000e8, 1200e8), // +200 億（2 位）
 		row("4", d, shrink, 10e8, 11e8),     // +1 億（3 位）
-		row("5", d, shrink, 10e8, 10.5e8),   // +0.5 億。5 件目なので Rest に数える
+		row("5", d, shrink, 10e8, 10.5e8),   // +0.5 億。5 件目なのでカードには出ないが Flagged には数える
 		{ID: "6", Name: "古いシート", Ministry: c, Signals: contra, PrevRefl: shrink, PrevInit: i64(1e8), NextInit: i64(9000e8), SheetYear: 2025},
 		{ID: "7", Name: "目印なし", Ministry: c, PrevRefl: shrink, PrevInit: i64(1e8), NextInit: i64(9000e8)},
 	}
 	b.reasons["1"] = "単価増に伴う増額"
 
 	e := b.entry()
-	if len(e.Picks) != 3 || e.Rest != 2 || e.Total != 7 {
+	if len(e.Picks) != 3 || e.Flagged != 5 || e.Total != 7 {
 		t.Fatalf("entry = %+v", e)
 	}
 	if got := []string{e.Picks[0].ID, e.Picks[1].ID, e.Picks[2].ID}; got[0] != "1" || got[1] != "3" || got[2] != "4" {
@@ -58,7 +58,7 @@ func TestEntryFillsFromSameMinistry(t *testing.T) {
 		{ID: "2", Name: "y", Ministry: a, Signals: contra, PrevRefl: refl, PrevInit: i64(100e8), NextInit: i64(110e8)},
 	}
 	e := b.entry()
-	if len(e.Picks) != 2 || e.Picks[0].ID != "1" || e.Picks[1].ID != "2" || e.Rest != 0 {
+	if len(e.Picks) != 2 || e.Picks[0].ID != "1" || e.Picks[1].ID != "2" || e.Flagged != 2 {
 		t.Errorf("entry = %+v", e)
 	}
 }
@@ -67,7 +67,7 @@ func TestEntryNoneForSingleYear(t *testing.T) {
 	b := newIndexBuilder(2024)
 	b.ministries.get("A省")
 	b.rows = []Row{{ID: "1", Name: "x"}}
-	if e := b.entry(); len(e.Picks) != 0 || e.Rest != 0 {
+	if e := b.entry(); len(e.Picks) != 0 || e.Flagged != 0 {
 		t.Errorf("entry = %+v", e)
 	}
 }
@@ -88,7 +88,7 @@ func TestIndexRendersEntry(t *testing.T) {
 	s := buf.String()
 	for _, want := range []string{
 		`<section id="entry"`, `href="p/1.html"`, "方針は「終了予定」", "2025年度のシートで「縮減・廃止・終了予定」とし、FY2026 の当初予算が増えた事業（増えた額の順）",
-		"当初予算が <b>4.2 倍</b>", "2025年度シートに書かれた要求時の増減理由</span>単価増に伴う増額", `<em class="none">記載なし</em>`, `<a href="#loops?v=3">ほかの 1 事業も見る →</a>`,
+		"当初予算が <b>4.2 倍</b>", "2025年度シートに書かれた要求時の増減理由</span>単価増に伴う増額", `<em class="none">記載なし</em>`, `<a href="#loops?v=3">反映要確認の 4 事業をすべて見る →</a>`,
 		"不正や無駄の判定ではありません", "データベース <small>全 4 事業を検索・絞り込み</small>",
 	} {
 		if !strings.Contains(s, want) {
