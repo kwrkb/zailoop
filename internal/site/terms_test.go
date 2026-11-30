@@ -29,7 +29,7 @@ func TestTerms(t *testing.T) {
 	if !strings.Contains(buf.String(), `<dt id="unused">不用相当額</dt>`) {
 		t.Error("terms.html missing anchor for 不用相当額")
 	}
-	for _, want := range []string{"決算上の不用額そのものではない", render.Attribution, render.Disclaimer} {
+	for _, want := range []string{"決算上の不用額そのものではない", render.ReflectedSignSummary(), render.Attribution, render.Disclaimer} {
 		if !strings.Contains(visibleText(buf.String()), want) {
 			t.Errorf("terms.html missing %q", want)
 		}

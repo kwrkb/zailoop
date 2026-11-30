@@ -116,6 +116,7 @@
     {{end}}</tbody>
   </table>
   <h3>ループ検証 <small class="muted">シートの評価・反映 → 翌年の成立・執行</small></h3>
+  <p class="muted">{{loopReflectedNote}}</p>
   {{range .TL.Loops}}
   <div class="loop {{verdictClass .Verdict}}">
     <p><strong>{{.SheetYear}}年度シート</strong> 所見「{{or .TeamOpinion "—"}}」 反映「{{or .Reflection "—"}}」{{if .ReflectedGeneral.Valid}} 反映額（一般会計） {{yen .ReflectedGeneral}}（{{reflectedSign .SheetYear}}）{{end}}</p>

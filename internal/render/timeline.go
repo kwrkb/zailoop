@@ -44,6 +44,7 @@ func Timeline(w io.Writer, tl *lifecycle.Timeline, opt Options) error {
 	}
 	p.f("")
 	p.f("==== ループ検証  シートの評価・反映 → 翌年の成立・執行")
+	p.f("  %s", LoopReflectedNote)
 	for _, lp := range tl.Loops {
 		p.f("  %d年度シート: 所見「%s」 反映「%s」%s", lp.SheetYear, or(lp.TeamOpinion, "—"), or(lp.Reflection, "—"), reflected(lp))
 		p.f("    FY%d 当初 %s → FY%d 要求 %s", lp.SheetYear, Yen(lp.Initial), lp.SheetYear+1, Yen(lp.NextRequest))

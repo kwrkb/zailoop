@@ -2,6 +2,7 @@ package render
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -43,5 +44,36 @@ func TestTimelineOutput(t *testing.T) {
 	want := "元データ: 2024年度・2025年度の配布 CSV（表 1-2）\n  2024年度\n    1-2  1-2_RS_2024_x.csv\n  2025年度\n    1-2  1-2_RS_2025_x.csv\n" + Disclaimer + "\n"
 	if !strings.HasSuffix(buf.String(), want) {
 		t.Errorf("source files should come between the summary and the disclaimer:\n%s", buf.String())
+	}
+}
+
+// 884 の抜粋 CSV（2024: -569000、2025: 7199000）で、CLI がシートの原値と符号の書き方を出す。
+func TestTimelineReflected884FromCSV(t *testing.T) {
+	var sheets []*rs.Sheet
+	for _, y := range []int{2024, 2025} {
+		s, err := rs.Dir{Path: fmt.Sprintf("../../testdata/%d", y), Year: y}.LoadSheet("884")
+		if err != nil {
+			t.Fatal(err)
+		}
+		sheets = append(sheets, s)
+	}
+	var buf bytes.Buffer
+	if err := Timeline(&buf, lifecycle.Track(sheets, lifecycle.Thresholds{}), Options{}); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{
+		"2024年度シート: 所見「事業内容の一部改善」 反映「縮減」 反映額(一般会計) -569,000 円（減額を負の値で記入）",
+		"反映「縮減」 反映額(一般会計) 7,199,000 円（減額を正の値で記入）",
+		"反映額(一般会計)          7,199,000 円",
+		"2025年度シートは減額を正の値で記入している",
+		LoopReflectedNote,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "-7,199,000") {
+		t.Errorf("CLI should show raw values:\n%s", out)
 	}
 }

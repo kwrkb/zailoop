@@ -470,6 +470,9 @@ func ReflectedNote(sheetYear int, r lifecycle.Reflection) string {
 	return fmt.Sprintf("シートの記入どおりの値。%d年度シートは%sしている（このサイトの調べ。%s）。", sheetYear, ReflectedSign(sheetYear), ReflectedSignSummary())
 }
 
+// LoopReflectedNote はループ検証の欄に添える説明。CLI と HTML で同じ文言を使う。
+const LoopReflectedNote = "各シートの行に出す反映額は一般会計だけで、シートの記入どおりの値（特別会計だけに記入がある年度は出さない）。判定には反映額を使わない。"
+
 // ReflectedSignSummary は、確かめた年度ごとの減額の符号の書き方。例: 「2024年度シートは負、2025・2026年度シートは正」。
 func ReflectedSignSummary() string {
 	neg, pos := lifecycle.ReflectedSignYears()
