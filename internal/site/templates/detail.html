@@ -118,7 +118,7 @@
   <h3>ループ検証 <small class="muted">シートの評価・反映 → 翌年の成立・執行</small></h3>
   {{range .TL.Loops}}
   <div class="loop {{verdictClass .Verdict}}">
-    <p><strong>{{.SheetYear}}年度シート</strong> 所見「{{or .TeamOpinion "—"}}」 反映「{{or .Reflection "—"}}」{{if .ReflectedGeneral.Valid}} 反映額 {{yen .ReflectedGeneral}}{{end}}</p>
+    <p><strong>{{.SheetYear}}年度シート</strong> 所見「{{or .TeamOpinion "—"}}」 反映「{{or .Reflection "—"}}」{{if .ReflectedGeneral.Valid}} 反映額（一般会計） {{yen .ReflectedGeneral}}（{{reflectedSign .SheetYear}}）{{end}}</p>
     <p>FY{{.SheetYear}} 当初 {{yen .Initial}} → FY{{inc .SheetYear}} 要求 {{yen .NextRequest}}
     {{if .Closed}}→ FY{{inc .SheetYear}} 当初 <strong>{{yen .NextInitial}}</strong>（{{inc .SheetYear}}年度シート）。FY{{.SheetYear}} 執行 {{yen .Executed}}（{{ratio .ExecRate}}）
     <span class="verdict">判定: {{verdict .Verdict}}</span>{{else}}<span class="muted">→ 翌年のシートがないため未検証</span>{{end}}</p>
@@ -191,7 +191,7 @@
   <dl>
     <dt><a class="term" href="{{$.Root}}terms.html#{{termID "反映状況"}}">反映状況</a></dt><dd>{{or .Status "（記載なし）"}}{{with .Detail}}<br><span class="sub">{{.}}</span>{{end}}</dd>
     {{if .ReflectedGeneral.Valid}}<dt>反映額（一般会計）</dt><dd>{{yen .ReflectedGeneral}}</dd>{{end}}
-    {{range .ReflectedSpecial}}<dt>反映額（特別会計）</dt><dd>{{.Account}} {{.Subaccount}} {{yen .Amount}}</dd>{{end}}
+    {{range .ReflectedSpecial}}<dt>反映額（特別会計）</dt><dd>{{.Account}} {{.Subaccount}} {{yen .Amount}}</dd>{{end}}{{with reflectedNote $.LC.SheetYear .}}<dt>反映額の符号</dt><dd><span class="sub">{{.}}</span></dd>{{end}}
     <dt>FY{{inc $n}} 当初予算（参考）</dt><dd>{{if isOK .NextInitialState}}{{yen .NextInitial}}{{else}}{{state .NextInitialState}}{{end}}</dd>
     <dt>FY{{.RequestYear}} 概算要求</dt><dd>{{if isOK .State}}{{yen .Amount}}{{else}}{{state .State}}{{end}}</dd>
     {{if and .Demand.Valid (ne .Demand.Value 0)}}<dt>うち要望額</dt><dd>{{yen .Demand}}</dd>{{end}}

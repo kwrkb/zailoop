@@ -74,7 +74,7 @@ func Timeline(w io.Writer, tl *lifecycle.Timeline, opt Options) error {
 
 func reflected(lp lifecycle.Loop) string {
 	if lp.ReflectedGeneral.Valid {
-		return " 反映額 " + Yen(lp.ReflectedGeneral)
+		return fmt.Sprintf(" 反映額(一般会計) %s（%s）", Yen(lp.ReflectedGeneral), ReflectedSign(lp.SheetYear))
 	}
 	return ""
 }

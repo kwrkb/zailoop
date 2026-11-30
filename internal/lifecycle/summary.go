@@ -22,10 +22,11 @@ type Summary struct {
 	UnusedDiff    int64  // ④ UnusedState が NeedsReview のときの負の差額
 	UnusedState   State
 
-	Reflection  string // ⑥ 反映状況
-	Reflected   rs.Yen // ⑥ 反映額（一般会計 + 特別会計）
-	NextInitial rs.Yen // FY N+1 当初（参考）
-	NextRequest rs.Yen // ⑥ FY N+2 概算要求
+	Reflection      string // ⑥ 反映状況
+	Reflected       rs.Yen // ⑥ 反映額（一般会計 + 特別会計）。シートの原値の和で、符号の向きは SheetYear による
+	ReflectedChange rs.Yen // ⑥ Reflected を「減額を負」に揃えた値。符号の書き方が未確認の年度は無効
+	NextInitial     rs.Yen // FY N+1 当初（参考）
+	NextRequest     rs.Yen // ⑥ FY N+2 概算要求
 
 	Years         []int    // 予算年度（昇順）
 	InitialByYear []rs.Yen // Years と同順の当初予算
@@ -62,16 +63,8 @@ func Summarize(lc *Lifecycle, th Thresholds) Summary {
 	if lc.Reflection.NextInitialState != StateOK {
 		sm.NextInitial = rs.Yen{}
 	}
-	if lc.Reflection.ReflectedGeneral.Valid {
-		sm.Reflected.Valid = true
-		sm.Reflected.Value += lc.Reflection.ReflectedGeneral.Value
-	}
-	for _, sp := range lc.Reflection.ReflectedSpecial {
-		if sp.Amount.Valid {
-			sm.Reflected.Valid = true
-			sm.Reflected.Value += sp.Amount.Value
-		}
-	}
+	sm.Reflected = ReflectedRaw(lc.Reflection)
+	sm.ReflectedChange = ReflectedChange(lc.SheetYear, lc.Reflection)
 	for _, y := range lc.Years {
 		sm.Years = append(sm.Years, y.Year)
 		sm.InitialByYear = append(sm.InitialByYear, y.Initial)

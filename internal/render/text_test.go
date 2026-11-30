@@ -171,3 +171,47 @@ func TestCarriedOutNote(t *testing.T) {
 		}
 	}
 }
+
+func TestReflectedNote(t *testing.T) {
+	y := func(v int64) rs.Yen { return rs.Yen{Value: v, Valid: true} }
+	general := lifecycle.Reflection{ReflectedGeneral: y(7199000)}
+	special := lifecycle.Reflection{ReflectedSpecial: []rs.SpecialReflection{{Account: "労働保険", Subaccount: "雇用勘定", Amount: y(0)}}}
+	for _, c := range []struct {
+		year int
+		r    lifecycle.Reflection
+		want string
+	}{
+		{2024, general, "シートの記入どおりの値。2024年度シートは減額を負の値で記入している（このサイトの調べ。2024年度シートは負、2025・2026年度シートは正）。"},
+		{2025, general, "2025年度シートは減額を正の値で記入している"},
+		{2026, special, "2026年度シートは減額を正の値で記入している"}, // 明示の 0 も記入あり
+		{2027, general, "2027年度シートが減額をどちらの符号で書いているかは確かめていない。"},
+		{2025, lifecycle.Reflection{ReflectedSpecial: []rs.SpecialReflection{{Account: "労働保険"}}}, ""},
+	} {
+		got := ReflectedNote(c.year, c.r)
+		if (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
+			t.Errorf("ReflectedNote(%d) = %q, want %q", c.year, got, c.want)
+		}
+	}
+	if got := ReflectedSign(2023); got != "減額の符号の向きは未確認" {
+		t.Errorf("ReflectedSign(2023) = %q", got)
+	}
+}
+
+func TestTextReflectedRawAndNote(t *testing.T) {
+	y := func(v int64) rs.Yen { return rs.Yen{Value: v, Valid: true} }
+	s := &rs.Sheet{FiscalYear: 2025, Project: rs.Project{ID: "884"}, Evaluation: rs.Evaluation{Reflection: "縮減", ReflectedGeneral: y(7199000),
+		ReflectedSpecial: []rs.SpecialReflection{{Account: "労働保険", Subaccount: "雇用勘定", Amount: y(3848000)}}}}
+	var buf bytes.Buffer
+	if err := Text(&buf, lifecycle.Build(s, lifecycle.Options{}), Options{}); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{"7,199,000 円", "労働保険 雇用勘定 3,848,000 円", "反映額の符号", "2025年度シートは減額を正の値で記入している"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output missing %q\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "-7,199,000") {
+		t.Errorf("CLI should show the raw value, not the normalized one:\n%s", out)
+	}
+}

@@ -53,6 +53,8 @@ var funcs = template.FuncMap{
 	"repo":              func() string { return render.Repo },
 	"sourceSummary":     render.SourceSummary,
 	"contradictionNote": render.ContradictionNote,
+	"reflectedSign":     render.ReflectedSign,
+	"reflectedNote":     render.ReflectedNote,
 	"isAttn":            func(v lifecycle.LoopVerdict) bool { return v == lifecycle.VerdictContradiction },
 	"inc":               func(n int) int { return n + 1 },
 	"verdict":           func(v lifecycle.LoopVerdict) string { return v.String() },

@@ -60,7 +60,10 @@ export interface RawRow {
   un?: number;
   ud?: number;
   us?: string;
+  /** 反映額（シートの原値の和。符号の向きはシート年度による） */
   ra?: number;
+  /** 反映額を「減額を負」に揃えた値（符号の書き方が未確認の年度は省略） */
+  rd?: number;
   ni?: number;
   nr?: number;
   yr: (number | null)[];
@@ -98,7 +101,10 @@ export interface Row {
   unused: number | null;
   unusedDiff: number | null;
   unusedState: string;
+  /** 反映額（シートの原値の和。2024 年度シートは減額が負、2025・2026 年度シートは正） */
   reflected: number | null;
+  /** 反映額を「減額を負」に揃えた値。年度をまたいで比べるときはこちらを使う */
+  reflectedChange: number | null;
   nextInitial: number | null;
   nextRequest: number | null;
   byYear: (number | null)[];
@@ -142,6 +148,7 @@ export function decodeRow(r: RawRow, meta: Meta): Row {
     unusedDiff: n(r.ud),
     unusedState: r.us ?? "",
     reflected: n(r.ra),
+    reflectedChange: n(r.rd),
     nextInitial: n(r.ni),
     nextRequest: n(r.nr),
     byYear: r.yr ?? [],
