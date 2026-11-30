@@ -91,6 +91,18 @@ func TestBuild(t *testing.T) {
 	if r884 == nil || r884.Initial == nil || *r884.Initial != 23737000 || p.Meta.Ministries[r884.Ministry] != "法務省" || p.Meta.Reflections[r884.Reflection] != "縮減" || len(r884.ByYear) != 4 {
 		t.Errorf("row 884 = %+v", r884)
 	}
+	// 2024 年度シートは減額を負で記入するので、原値（ra）と「減額を負」に揃えた値（rd）が同じ
+	if r884 == nil || r884.Reflected == nil || *r884.Reflected != -569000 || r884.ReflChange == nil || *r884.ReflChange != -569000 {
+		t.Errorf("row 884 reflected = %v / %v", r884.Reflected, r884.ReflChange)
+	}
+	for _, want := range []string{"<dt>反映額（一般会計）</dt><dd>-569,000 円</dd>", "<dt>反映額の符号</dt>", "2024年度シートは減額を負の値で記入している"} {
+		if !strings.Contains(string(detail), want) {
+			t.Errorf("p/884.html missing %q", want)
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(out, "p", "3522.html")); strings.Contains(string(b), "反映額の符号") {
+		t.Errorf("p/3522.html has no reflected amount and should not explain its sign")
+	}
 	if strings.Contains(raw, "</script>") || strings.Contains(raw, "<") {
 		t.Errorf("embedded JSON must not contain raw '<'")
 	}
@@ -132,7 +144,9 @@ func TestBuildMultiYear(t *testing.T) {
 		t.Errorf("projects = %d", st.Projects)
 	}
 	detail, _ := os.ReadFile(filepath.Join(out, "p", "884.html"))
-	for _, want := range []string{"年度をまたぐ推移", "ループ検証", "2024年度シート", "反映「縮減」", "2025年度シート", "判定: ", "データ出典: 2024年度・2025年度の配布 CSV（表 1-2, 1-5, 2-1, 2-2, 3-1, 4-1, 5-1, 5-4）", "<code>2-1_RS_2025_"} {
+	for _, want := range []string{"年度をまたぐ推移", "ループ検証", "2024年度シート", "反映「縮減」", "2025年度シート", "判定: ",
+		"反映額（一般会計） -569,000 円（減額を負の値で記入）", "反映額（一般会計） 7,199,000 円（減額を正の値で記入）",
+		"<dt>反映額（一般会計）</dt><dd>7,199,000 円</dd>", "2025年度シートは減額を正の値で記入している", render.LoopReflectedNote, "データ出典: 2024年度・2025年度の配布 CSV（表 1-2, 1-5, 2-1, 2-2, 3-1, 4-1, 5-1, 5-4）", "<code>2-1_RS_2025_"} {
 		if !strings.Contains(string(detail), want) {
 			t.Errorf("p/884.html missing %q", want)
 		}
@@ -173,6 +187,10 @@ func TestBuildMultiYear(t *testing.T) {
 		if r.ID == "884" {
 			if r.PrevRefl == 0 || p.Meta.Reflections[r.PrevRefl-1] != "縮減" || r.PrevInit == nil || *r.PrevInit != 11169000 || r.Verdict == 0 || r.Renamed {
 				t.Errorf("row 884 = %+v (renamed=%v)", r, r.Renamed)
+			}
+			// 2025 年度シートは減額を正で記入する。ra は原値のまま、rd は減額を負に揃える
+			if r.Reflected == nil || *r.Reflected != 7199000 || r.ReflChange == nil || *r.ReflChange != -7199000 {
+				t.Errorf("row 884 reflected = %v / %v", r.Reflected, r.ReflChange)
 			}
 		}
 		if r.ID == "1319" && !r.Renamed {

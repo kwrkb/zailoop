@@ -30,7 +30,8 @@ type Row struct {
 	Unused     *int64    `json:"un,omitempty"` // ④ 不用相当額
 	UnusedDiff *int64    `json:"ud,omitempty"` // ④ 負の差額
 	UnusedSt   string    `json:"us,omitempty"` // ④ 状態（OK 以外）
-	Reflected  *int64    `json:"ra,omitempty"` // ⑥ 反映額
+	Reflected  *int64    `json:"ra,omitempty"` // ⑥ 反映額（シートの原値の和。符号の向きはシート年度による）
+	ReflChange *int64    `json:"rd,omitempty"` // ⑥ 反映額を「減額を負」に揃えた値（符号の書き方が未確認の年度は省略）
 	NextInit   *int64    `json:"ni,omitempty"` // FY N+1 当初
 	NextReq    *int64    `json:"nr,omitempty"` // ⑥ FY N+2 要求
 	ByYear     []*int64  `json:"yr"`           // Meta.Years と同順の当初予算
@@ -118,7 +119,7 @@ func (b *indexBuilder) add(sm lifecycle.Summary) {
 		ID: sm.ID, Name: sm.Name,
 		Ministry: b.ministries.get(sm.Ministry), Category: b.categories.get(sm.Category), Reflection: -1,
 		Request: yenPtr(sm.Request), Initial: yenPtr(sm.Initial), Supp: nonZero(sm.Supplementary), Current: yenPtr(sm.Current), Executed: yenPtr(sm.Executed),
-		CarriedOut: yenPtr(sm.CarriedOut), Unused: yenPtr(sm.Unused), Reflected: yenPtr(sm.Reflected),
+		CarriedOut: yenPtr(sm.CarriedOut), Unused: yenPtr(sm.Unused), Reflected: yenPtr(sm.Reflected), ReflChange: yenPtr(sm.ReflectedChange),
 		NextInit: yenPtr(sm.NextInitial), NextReq: yenPtr(sm.NextRequest),
 		Outcomes: sm.OutcomeCount, Rates: sm.OutcomeRates, Signals: uint16(sm.Signals),
 	}

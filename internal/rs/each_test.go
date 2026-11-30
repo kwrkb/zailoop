@@ -229,3 +229,37 @@ func TestEachRealData(t *testing.T) {
 	}
 	t.Logf("Each: %d sheets in %s (one pass per CSV)", count, elapsed)
 }
+
+// 反映額はシートの原値のまま読む（2024 年度シートは減額を負、2025 年度以降は正で記入。符号は lifecycle で揃える）。
+func TestReflectedRawValues884(t *testing.T) {
+	for _, c := range []struct {
+		dir  Dir
+		want Yen
+	}{{fixtureDir(), Yen{-569000, true}}, {Dir{Path: "../../testdata/2025", Year: 2025}, Yen{7199000, true}}, {fixtureDir2026(), Yen{}}} {
+		dir := c.dir
+		loaded, err := dir.LoadSheet("884")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var each *Sheet
+		if err := dir.Each(func(s *Sheet) error {
+			if s.Project.ID == "884" {
+				each = s
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if each == nil {
+			t.Fatalf("%d: Each did not yield 884", dir.Year)
+		}
+		for name, s := range map[string]*Sheet{"LoadSheet": loaded, "Each": each} {
+			if s.Evaluation.ReflectedGeneral != c.want || len(s.Evaluation.ReflectedSpecial) != 0 {
+				t.Errorf("%d %s: general %+v special %+v, want %+v", dir.Year, name, s.Evaluation.ReflectedGeneral, s.Evaluation.ReflectedSpecial, c.want)
+			}
+		}
+		if !reflect.DeepEqual(loaded.Evaluation, each.Evaluation) {
+			t.Errorf("%d: Each evaluation differs from LoadSheet", dir.Year)
+		}
+	}
+}

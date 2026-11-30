@@ -191,6 +191,9 @@ func text(p *printer, lc *lifecycle.Lifecycle) {
 	for _, sp := range r.ReflectedSpecial {
 		p.kv("反映額(特別会計)", fmt.Sprintf("%s %s %s", sp.Account, sp.Subaccount, Yen(sp.Amount)))
 	}
+	if note := ReflectedNote(lc.SheetYear, r); note != "" {
+		p.kv("  反映額の符号", note)
+	}
 	p.kv(fmt.Sprintf("FY%d 当初予算（参考）", n+1), amount(r.NextInitial, r.NextInitialState))
 	p.kv(fmt.Sprintf("FY%d 概算要求", r.RequestYear), amount(r.Amount, r.State))
 	if r.Demand.Valid && r.Demand.Value != 0 {
@@ -441,4 +444,44 @@ func CarriedOutNote(st lifecycle.Settlement) string {
 	default:
 		return "（翌年度の行がないため不明）"
 	}
+}
+
+// ReflectedSign は、シート年度 sheetYear の反映額が減額をどちらの符号で書いているかの短い説明。
+// CLI と HTML で同じ文言を使う。表示する額はシートの原値のまま（符号を揃えない）。
+func ReflectedSign(sheetYear int) string {
+	neg, known := lifecycle.ReflectedDecreaseNegative(sheetYear)
+	switch {
+	case !known:
+		return "減額の符号の向きは未確認"
+	case neg:
+		return "減額を負の値で記入"
+	}
+	return "減額を正の値で記入"
+}
+
+// ReflectedNote は ⑥ の反映額に添える説明。反映額がどれも空欄なら空文字列。
+func ReflectedNote(sheetYear int, r lifecycle.Reflection) string {
+	if !lifecycle.ReflectedRaw(r).Valid {
+		return ""
+	}
+	if _, known := lifecycle.ReflectedDecreaseNegative(sheetYear); !known {
+		return fmt.Sprintf("シートの記入どおりの値。%d年度シートが減額をどちらの符号で書いているかは確かめていない。", sheetYear)
+	}
+	return fmt.Sprintf("シートの記入どおりの値。%d年度シートは%sしている（このサイトの調べ。%s）。", sheetYear, ReflectedSign(sheetYear), ReflectedSignSummary())
+}
+
+// LoopReflectedNote はループ検証の欄に添える説明。CLI と HTML で同じ文言を使う。
+const LoopReflectedNote = "各シートの行に出す反映額は一般会計だけで、シートの記入どおりの値（特別会計だけに記入がある年度は出さない）。判定には反映額を使わない。"
+
+// ReflectedSignSummary は、確かめた年度ごとの減額の符号の書き方。例: 「2024年度シートは負、2025・2026年度シートは正」。
+func ReflectedSignSummary() string {
+	neg, pos := lifecycle.ReflectedSignYears()
+	sheets := func(ys []int) string {
+		s := make([]string, len(ys))
+		for i, y := range ys {
+			s[i] = strconv.Itoa(y)
+		}
+		return strings.Join(s, "・") + "年度シート"
+	}
+	return fmt.Sprintf("%sは負、%sは正", sheets(neg), sheets(pos))
 }

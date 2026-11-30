@@ -23,6 +23,7 @@
       unusedDiff: n(r.ud),
       unusedState: r.us ?? "",
       reflected: n(r.ra),
+      reflectedChange: n(r.rd),
       nextInitial: n(r.ni),
       nextRequest: n(r.nr),
       byYear: r.yr ?? [],
