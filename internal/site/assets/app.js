@@ -968,14 +968,19 @@
     }
     const entrySearch = document.querySelector(".db form");
     entrySearch?.addEventListener("submit", (e) => e.preventDefault());
-    entrySearch?.addEventListener("input", (e) => {
-      const t = e.target;
+    const toList = (t) => {
+      if (t.value === "") return;
       focusedName = "search";
       focusedPos = t.value.length;
       history.pushState(null, "", buildHash("list", new URLSearchParams({ q: t.value })));
       t.value = "";
       render();
+    };
+    entrySearch?.addEventListener("input", (e) => {
+      if (e.isComposing) return;
+      toList(e.target);
     });
+    entrySearch?.addEventListener("compositionend", (e) => toList(e.target));
     window.addEventListener("hashchange", render);
     window.addEventListener("popstate", render);
     render();

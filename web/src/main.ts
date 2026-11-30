@@ -84,14 +84,21 @@ function main() {
   const entrySearch = document.querySelector<HTMLFormElement>(".db form");
   entrySearch?.addEventListener("submit", (e) => e.preventDefault());
   // hashchange を待つと、描き直すまでの間に打った文字が入口の欄に残るので、その場で移って描く（戻るは popstate で描く）
-  entrySearch?.addEventListener("input", (e) => {
-    const t = e.target as HTMLInputElement;
+  const toList = (t: HTMLInputElement) => {
+    // 変換確定の後に input が続くブラウザでは、移った後の空の欄で二度目が来るので何もしない
+    if (t.value === "") return;
     focusedName = "search";
     focusedPos = t.value.length;
     history.pushState(null, "", buildHash("list", new URLSearchParams({ q: t.value })));
     t.value = "";
     render();
+  };
+  // IME の変換中に移ると変換が切れるので、確定（compositionend）まで待つ
+  entrySearch?.addEventListener("input", (e) => {
+    if ((e as InputEvent).isComposing) return;
+    toList(e.target as HTMLInputElement);
   });
+  entrySearch?.addEventListener("compositionend", (e) => toList(e.target as HTMLInputElement));
 
   window.addEventListener("hashchange", render);
   window.addEventListener("popstate", render);
