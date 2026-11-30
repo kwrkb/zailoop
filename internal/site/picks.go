@@ -31,10 +31,10 @@ type PickBar struct {
 	Up    bool
 }
 
-// Entry は入口に渡すもの。Rest は カード以外の反映要確認の事業数。
+// Entry は入口に渡すもの。Flagged はカードの候補（基準のシート年度の反映要確認）の事業数で、カードに出した分も含む。
 type Entry struct {
 	Picks     []Pick
-	Rest      int
+	Flagged   int
 	Total     int // 全事業数（データベースの見出し用）
 	PrevSheet int // 方針を書いたシートの事業年度（= 基準のシート年度 − 1）
 }
@@ -72,7 +72,7 @@ func (b *indexBuilder) entry() Entry {
 		}
 		chosen = append(chosen, r)
 	}
-	e := Entry{Rest: len(cands) - len(chosen), Total: len(b.rows), PrevSheet: b.sheetYear - 1}
+	e := Entry{Flagged: len(cands), Total: len(b.rows), PrevSheet: b.sheetYear - 1}
 	for _, r := range chosen {
 		e.Picks = append(e.Picks, b.pick(r))
 	}
