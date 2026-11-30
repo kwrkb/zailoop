@@ -22,6 +22,10 @@ export function renderList(root: HTMLElement, rows: Row[], meta: Meta, params: U
     update(p);
   };
 
+  const search = (el: HTMLInputElement) => {
+    if (el.isConnected && el.value !== q) set("q", el.value);
+  };
+
   const filtered = sortRows(applyFilter(rows, { q, ministry: m, category: c }), sort.key, sort.dir);
 
   const controls = h(
@@ -31,7 +35,12 @@ export function renderList(root: HTMLElement, rows: Row[], meta: Meta, params: U
       type: "search",
       placeholder: "事業名 または 予算事業ID",
       value: q,
-      oninput: (e) => set("q", (e.target as HTMLInputElement).value),
+      // IME の変換中に描き直すと欄が作り直されて変換が切れるので、確定（compositionend）まで待つ。
+      // 確定の後にも input が来るブラウザがあり、そのときは欄がもう作り直されているので何もしない
+      oninput: (e) => {
+        if (!(e as InputEvent).isComposing) search(e.target as HTMLInputElement);
+      },
+      oncompositionend: (e) => search(e.target as HTMLInputElement),
     }),
     select("m", ministryOptions(rows, meta), m, (v) => set("m", v)),
     select("c", [{ value: "", label: "事業区分: すべて" }, ...meta.categories.map((x) => ({ value: x, label: x }))], c, (v) => set("c", v)),

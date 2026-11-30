@@ -641,6 +641,9 @@
       p.delete("n");
       update(p);
     };
+    const search = (el) => {
+      if (el.isConnected && el.value !== q) set("q", el.value);
+    };
     const filtered = sortRows(applyFilter(rows, { q, ministry: m, category: c }), sort.key, sort.dir);
     const controls = h(
       "div",
@@ -649,7 +652,12 @@
         type: "search",
         placeholder: "\u4E8B\u696D\u540D \u307E\u305F\u306F \u4E88\u7B97\u4E8B\u696DID",
         value: q,
-        oninput: (e) => set("q", e.target.value)
+        // IME の変換中に描き直すと欄が作り直されて変換が切れるので、確定（compositionend）まで待つ。
+        // 確定の後にも input が来るブラウザがあり、そのときは欄がもう作り直されているので何もしない
+        oninput: (e) => {
+          if (!e.isComposing) search(e.target);
+        },
+        oncompositionend: (e) => search(e.target)
       }),
       select("m", ministryOptions(rows, meta), m, (v) => set("m", v)),
       select("c", [{ value: "", label: "\u4E8B\u696D\u533A\u5206: \u3059\u3079\u3066" }, ...meta.categories.map((x) => ({ value: x, label: x }))], c, (v) => set("c", v)),
