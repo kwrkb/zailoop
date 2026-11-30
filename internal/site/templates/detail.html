@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="{{.Root}}assets/style.css">
 </head>
 <body class="detail">
-<nav class="top"><a href="{{.Root}}index.html">← 一覧へ</a> <span><a href="{{.Root}}terms.html">用語</a> <span class="brand">zailoop</span></span></nav>
+<nav class="top"><a href="{{.Root}}index.html#list">← 一覧へ</a> <span><a href="{{.Root}}terms.html">用語</a> <span class="brand">zailoop</span></span></nav>
 <header class="hero">
   <p class="org">{{.LC.Project.Ministry}}{{with .LC.Project.Bureau}} / {{.}}{{end}}{{with .LC.Project.Division}} / {{.}}{{end}}</p>
   <h1>{{.LC.Project.Name}}</h1>
@@ -123,6 +123,7 @@
     <p>FY{{.SheetYear}} 当初 {{yen .Initial}} → FY{{inc .SheetYear}} 要求 {{yen .NextRequest}}
     {{if .Closed}}→ FY{{inc .SheetYear}} 当初 <strong>{{yen .NextInitial}}</strong>（{{inc .SheetYear}}年度シート）。FY{{.SheetYear}} 執行 {{yen .Executed}}（{{ratio .ExecRate}}）
     <span class="verdict">判定: {{verdict .Verdict}}</span>{{else}}<span class="muted">→ 翌年のシートがないため未検証</span>{{end}}</p>
+    <p class="reason">FY{{inc .SheetYear}} 要求の主な増減理由（{{.SheetYear}}年度シート）: {{or .ChangeReason "記載なし"}}</p>
     {{if isAttn .Verdict}}<p class="note">{{contradictionNote .Reflection}}</p>{{end}}
   </div>
   {{end}}
@@ -196,7 +197,7 @@
     <dt>FY{{inc $n}} 当初予算（参考）</dt><dd>{{if isOK .NextInitialState}}{{yen .NextInitial}}{{else}}{{state .NextInitialState}}{{end}}</dd>
     <dt>FY{{.RequestYear}} 概算要求</dt><dd>{{if isOK .State}}{{yen .Amount}}{{else}}{{state .State}}{{end}}</dd>
     {{if and .Demand.Valid (ne .Demand.Value 0)}}<dt>うち要望額</dt><dd>{{yen .Demand}}</dd>{{end}}
-    {{with .ChangeReason}}<dt>主な増減理由</dt><dd>{{.}}</dd>{{end}}
+    {{with .ChangeReason}}<dt>主な増減理由（FY{{$.LC.Reflection.RequestYear}} 要求）</dt><dd>{{.}}</dd>{{end}}
   </dl>{{end}}
 </section>
 

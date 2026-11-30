@@ -68,6 +68,10 @@ func TestTimelineReflected884FromCSV(t *testing.T) {
 		"反映額(一般会計)          7,199,000 円",
 		"2025年度シートは減額を正の値で記入している",
 		LoopReflectedNote,
+		// 各シートの行には、そのシートに書かれた翌年度要求の増減理由。⑥ の理由はどの要求の理由かを添える
+		"FY2025 要求の主な増減理由: 庁費：小学校における法教育実践状況に関する調査研究経費等による増",
+		"FY2026 要求の主な増減理由: 法教育コーディネーターの配置に向けた調査研究委託経費の増",
+		"主な増減理由（FY2026 要求）",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)

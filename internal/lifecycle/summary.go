@@ -39,7 +39,9 @@ type Summary struct {
 	PrevReflection string      // 前年シートの反映状況
 	PrevInitial    rs.Yen      // 前年シートの FY S 当初（= 当年当初と比較する基準）
 	LoopVerdict    LoopVerdict // 前年シートの反映 → 当年当初の整合
-	Renamed        bool        // 事業名が年度間で変わった
+	// PrevChangeReason は前年シートに書かれた、当年度の概算要求の主な増減理由
+	PrevChangeReason string
+	Renamed          bool // 事業名が年度間で変わった
 }
 
 // Summarize は Lifecycle から一覧用サマリを作る。

@@ -48,6 +48,7 @@ func Timeline(w io.Writer, tl *lifecycle.Timeline, opt Options) error {
 	for _, lp := range tl.Loops {
 		p.f("  %d年度シート: 所見「%s」 反映「%s」%s", lp.SheetYear, or(lp.TeamOpinion, "—"), or(lp.Reflection, "—"), reflected(lp))
 		p.f("    FY%d 当初 %s → FY%d 要求 %s", lp.SheetYear, Yen(lp.Initial), lp.SheetYear+1, Yen(lp.NextRequest))
+		p.f("    FY%d 要求の主な増減理由: %s", lp.SheetYear+1, or(lp.ChangeReason, "記載なし"))
 		if !lp.Closed {
 			p.f("    → 翌年のシートがないため未検証")
 			continue

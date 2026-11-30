@@ -76,3 +76,37 @@ a.stat .note { color: var(--link); }
   .stat .value { font-size: 1.25rem; }
 }
 .overview .note { font-size: 0.8rem; margin: 0 0 6px; }
+
+/* 入口（ハッシュなしで開いたとき）: 興味を引く区画。「反映要確認」の事業を数件だけカードで見せ、府省庁や件数の表は出さない。
+   下の .db（データベース）とは分ける。タブを開くと body.has-view で入口と .db を隠す。JS が動く前・動かないときは常に見える。 */
+.index h1 a.home { color:inherit; text-decoration:none; }
+.entry { margin:8px 0 0; }
+.pick-h { margin:22px 0 14px; }
+.pick-h h2 { margin:0; font-size:1.45rem; line-height:1.45; }
+.pick-h p { margin:6px 0 0; font-size:0.85rem; color:var(--muted); max-width:60em; }
+.cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(270px, 1fr)); gap:14px; }
+.card { display:flex; flex-direction:column; gap:8px; padding:16px 18px 14px; background:var(--surface); border:1px solid var(--line); border-radius:14px; color:inherit; text-decoration:none; }
+.card:hover, .card:focus-visible { border-color:var(--accent); }
+.card .q { align-self:flex-start; font-size:0.8rem; line-height:1.5; padding:2px 10px; border-radius:999px; background:var(--badge); color:var(--badgefg); }
+.card .nm { font-weight:600; line-height:1.5; display:-webkit-box; -webkit-line-clamp:2; line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; min-height:3em; }
+.card .pair { display:grid; grid-template-columns:4.2em minmax(0, 1fr) 6em; align-items:center; gap:6px 8px; font-size:0.8rem; font-variant-numeric:tabular-nums; margin-top:2px; }
+.card .pair .lab { color:var(--muted); } .card .pair .val { text-align:right; white-space:nowrap; }
+.card .pair .b { height:14px; border-radius:3px; background:var(--accent-soft); min-width:2px; }
+.card .pair .b.up { background:var(--warn); }
+.card .say { font-size:1.02rem; line-height:1.5; margin:2px 0 0; }
+.card .say b { font-size:1.35rem; font-variant-numeric:tabular-nums; }
+.card .why { margin:0; font-size:0.88rem; line-height:1.6; display:-webkit-box; -webkit-line-clamp:3; line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.card .why span { display:block; font-size:0.75rem; color:var(--muted); }
+.card .why em.none { font-style:normal; color:var(--muted); }
+.card .go { margin-top:auto; padding-top:4px; font-size:0.85rem; color:var(--link); }
+.rest { margin:12px 0 0; font-size:0.95rem; }
+.entry .fine { margin:6px 0 0; font-size:0.8rem; color:var(--muted); }
+/* データベース: 全事業の検索とタブ */
+.db { margin-top:40px; padding-top:22px; border-top:1px solid var(--line); }
+.db-h { margin:0; font-size:1.1rem; } .db-h small { font-weight:normal; color:var(--muted); font-size:0.85rem; margin-left:8px; }
+.bigsearch { display:flex; margin:12px 0 0; }
+.bigsearch input { flex:1; min-width:0; font:inherit; font-size:1.05rem; color:var(--fg); background:var(--surface); border:1px solid var(--line); border-radius:12px; min-height:50px; padding:8px 18px; }
+.bigsearch input::placeholder { color:var(--muted); }
+.bigsearch input:hover { border-color:var(--accent-soft); }
+body.has-view #entry, body.has-view .db { display:none; }
+.index #nav + .axis { margin:-8px 0 16px; }

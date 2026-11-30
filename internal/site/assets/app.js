@@ -720,7 +720,10 @@
       );
       return;
     }
-    const scoped = applyFilter(rows, { ministry: m });
+    const scoped = applyFilter(
+      rows.filter((r) => r.sheetYear === meta.sheetYear),
+      { ministry: m }
+    );
     const cells = crosstab(scoped, ORDER);
     const list = sortRows(
       scoped.filter((r) => {
@@ -784,7 +787,7 @@
     );
     root.replaceChildren(
       h("h2", {}, "\u30EB\u30FC\u30D7\u691C\u8A3C", h("small", { class: "muted" }, ` ${prevYear}\u5E74\u5EA6\u30B7\u30FC\u30C8\u306E\u300C\u6982\u7B97\u8981\u6C42\u3078\u306E\u53CD\u6620\u72B6\u6CC1\u300D\u304C\u3001${prevYear + 1}\u5E74\u5EA6\u30B7\u30FC\u30C8\u306E\u5F53\u521D\u4E88\u7B97\u306B\u3069\u3046\u73FE\u308C\u305F\u304B`)),
-      h("p", { class: "muted" }, `\u6BD4\u8F03\u306F FY${prevYear} \u5F53\u521D\uFF08${prevYear}\u5E74\u5EA6\u30B7\u30FC\u30C8\uFF09\u3068 FY${prevYear + 1} \u5F53\u521D\uFF08${prevYear + 1}\u5E74\u5EA6\u30B7\u30FC\u30C8\uFF09\u3002\u7E2E\u6E1B\u30FB\u5EC3\u6B62\u30FB\u7D42\u4E86\u4E88\u5B9A\u3060\u3063\u305F\u306E\u306B\u7FCC\u5E74\u5EA6\u306E\u5F53\u521D\u4E88\u7B97\u304C\u5897\u3048\u305F\u4E8B\u696D\u3092\u300C\u53CD\u6620\u8981\u78BA\u8A8D\u300D\u3068\u3057\u307E\u3059\u3002\u4E8B\u696D\u306E\u518D\u7DE8\u30FB\u79FB\u7BA1\u306A\u3069\u3067\u3082\u8D77\u3053\u308A\u3001\u4E0D\u6B63\u3084\u7121\u99C4\u3092\u793A\u3059\u3082\u306E\u3067\u306F\u3042\u308A\u307E\u305B\u3093\u3002\u4EBA\u304C\u8A73\u3057\u304F\u8ABF\u3079\u308B\u5019\u88DC\u3092\u7D5E\u308A\u8FBC\u3080\u305F\u3081\u306E\u3001\u3053\u306E\u30B5\u30A4\u30C8\u72EC\u81EA\u306E\u76EE\u5370\u3067\u3059\u3002`),
+      h("p", { class: "muted" }, `\u6BD4\u8F03\u306F FY${prevYear} \u5F53\u521D\uFF08${prevYear}\u5E74\u5EA6\u30B7\u30FC\u30C8\uFF09\u3068 FY${prevYear + 1} \u5F53\u521D\uFF08${prevYear + 1}\u5E74\u5EA6\u30B7\u30FC\u30C8\uFF09\u3002\u7E2E\u6E1B\u30FB\u5EC3\u6B62\u30FB\u7D42\u4E86\u4E88\u5B9A\u3060\u3063\u305F\u306E\u306B\u7FCC\u5E74\u5EA6\u306E\u5F53\u521D\u4E88\u7B97\u304C\u5897\u3048\u305F\u4E8B\u696D\u3092\u300C\u53CD\u6620\u8981\u78BA\u8A8D\u300D\u3068\u3057\u307E\u3059\u3002\u4E8B\u696D\u306E\u518D\u7DE8\u30FB\u79FB\u7BA1\u306A\u3069\u3067\u3082\u8D77\u3053\u308A\u3001\u4E0D\u6B63\u3084\u7121\u99C4\u3092\u793A\u3059\u3082\u306E\u3067\u306F\u3042\u308A\u307E\u305B\u3093\u3002\u4EBA\u304C\u8A73\u3057\u304F\u8ABF\u3079\u308B\u5019\u88DC\u3092\u7D5E\u308A\u8FBC\u3080\u305F\u3081\u306E\u3001\u3053\u306E\u30B5\u30A4\u30C8\u72EC\u81EA\u306E\u76EE\u5370\u3067\u3059\u3002${meta.sheetYear}\u5E74\u5EA6\u30B7\u30FC\u30C8\u306B\u8F09\u3063\u3066\u3044\u306A\u3044\u4E8B\u696D\u306F\u3001\u6BD4\u3079\u308B\u5E74\u5EA6\u304C 1 \u5E74\u305A\u308C\u308B\u305F\u3081\u542B\u307F\u307E\u305B\u3093\u3002`),
       controls,
       table,
       summaryLine(list.length, scoped.length),
@@ -910,6 +913,13 @@
     }
     const { meta, rows } = decode(payload);
     const render = () => {
+      const entry = (location.hash === "" || location.hash === "#") && document.getElementById("entry") !== null;
+      document.body.classList.toggle("has-view", !entry);
+      if (entry) {
+        for (const a of document.querySelectorAll("#nav a")) a.classList.remove("on");
+        root.replaceChildren();
+        return;
+      }
       const { view, params } = parseHash(location.hash);
       const update = (p) => {
         const next = buildHash(view, p);
@@ -936,13 +946,17 @@
     };
     let focusedName = null;
     let focusedPos = 0;
-    root.addEventListener("input", (e) => {
-      const t = e.target;
-      if (t.type === "search") {
-        focusedName = "search";
-        focusedPos = t.selectionStart ?? t.value.length;
-      }
-    });
+    root.addEventListener(
+      "input",
+      (e) => {
+        const t = e.target;
+        if (t.type === "search") {
+          focusedName = "search";
+          focusedPos = t.selectionStart ?? t.value.length;
+        }
+      },
+      true
+    );
     function restoreFocus(el) {
       if (focusedName !== "search") return;
       const input = el.querySelector('input[type="search"]');
@@ -952,7 +966,18 @@
       }
       focusedName = null;
     }
+    const entrySearch = document.querySelector(".db form");
+    entrySearch?.addEventListener("submit", (e) => e.preventDefault());
+    entrySearch?.addEventListener("input", (e) => {
+      const t = e.target;
+      focusedName = "search";
+      focusedPos = t.value.length;
+      history.pushState(null, "", buildHash("list", new URLSearchParams({ q: t.value })));
+      t.value = "";
+      render();
+    });
     window.addEventListener("hashchange", render);
+    window.addEventListener("popstate", render);
     render();
   }
   main();

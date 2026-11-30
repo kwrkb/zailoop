@@ -54,7 +54,7 @@ func TestIndexJSONEscapesScriptTerminator(t *testing.T) {
 	ib := newIndexBuilder(2024)
 	ib.add(lifecycle.Summarize(lc, lifecycle.Thresholds{}))
 	var buf bytes.Buffer
-	if err := writeIndex(&buf, ib.payload(2024, 2023, lifecycle.DefaultThresholds(), "now")); err != nil {
+	if err := writeIndex(&buf, ib.payload(2024, 2023, lifecycle.DefaultThresholds(), "now"), ib.entry()); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Count(buf.String(), "</script>") != 2 { // データ script と app.js の 2 つだけ

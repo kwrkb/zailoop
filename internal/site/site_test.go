@@ -38,7 +38,7 @@ func TestBuild(t *testing.T) {
 		}
 	}
 	detail, _ := os.ReadFile(filepath.Join(out, "p", "884.html"))
-	for _, want := range []string{"法教育の推進", "40,217,000 円", "縮減", "36,000,000 円", "24,844,000 円", "3,524,000 円", "2026-09-22", `href="../index.html"`, `href="../assets/style.css"`,
+	for _, want := range []string{"法教育の推進", "40,217,000 円", "縮減", "36,000,000 円", "24,844,000 円", "3,524,000 円", "2026-09-22", `href="../index.html#list"`, `href="../assets/style.css"`,
 		"要点", `<ol class="flow">`, `href="#s6"`, `id="s6"`, "お金の内訳", "歳出予算現額", "兆候", "反映状況「縮減」", `href="../terms.html#current"`} {
 		if !strings.Contains(string(detail), want) {
 			t.Errorf("p/884.html missing %q", want)
@@ -146,7 +146,10 @@ func TestBuildMultiYear(t *testing.T) {
 	detail, _ := os.ReadFile(filepath.Join(out, "p", "884.html"))
 	for _, want := range []string{"年度をまたぐ推移", "ループ検証", "2024年度シート", "反映「縮減」", "2025年度シート", "判定: ",
 		"反映額（一般会計） -569,000 円（減額を負の値で記入）", "反映額（一般会計） 7,199,000 円（減額を正の値で記入）",
-		"<dt>反映額（一般会計）</dt><dd>7,199,000 円</dd>", "2025年度シートは減額を正の値で記入している", render.LoopReflectedNote, "データ出典: 2024年度・2025年度の配布 CSV（表 1-2, 1-5, 2-1, 2-2, 3-1, 4-1, 5-1, 5-4）", "<code>2-1_RS_2025_"} {
+		"<dt>反映額（一般会計）</dt><dd>7,199,000 円</dd>", "2025年度シートは減額を正の値で記入している", render.LoopReflectedNote,
+		"FY2025 要求の主な増減理由（2024年度シート）: 庁費：小学校における法教育実践状況に関する調査研究経費等による増",
+		"FY2026 要求の主な増減理由（2025年度シート）: 法教育コーディネーターの配置に向けた調査研究委託経費の増",
+		"<dt>主な増減理由（FY2026 要求）</dt>", "データ出典: 2024年度・2025年度の配布 CSV（表 1-2, 1-5, 2-1, 2-2, 3-1, 4-1, 5-1, 5-4）", "<code>2-1_RS_2025_"} {
 		if !strings.Contains(string(detail), want) {
 			t.Errorf("p/884.html missing %q", want)
 		}

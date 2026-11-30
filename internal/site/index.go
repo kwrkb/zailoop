@@ -87,6 +87,7 @@ type indexBuilder struct {
 	reflections dict
 	rows        []Row
 	counts      map[lifecycle.Signal]int
+	reasons     map[string]string // 反映要確認の事業の、前年シートに書かれた当年度要求の主な増減理由（入口のカード用。JSON には入れない）
 }
 
 type dict struct {
@@ -107,7 +108,7 @@ func (d *dict) get(s string) int {
 }
 
 func newIndexBuilder(sheetYear int) *indexBuilder {
-	b := &indexBuilder{sheetYear: sheetYear, counts: map[lifecycle.Signal]int{}, sheetYears: map[int]bool{}}
+	b := &indexBuilder{sheetYear: sheetYear, counts: map[lifecycle.Signal]int{}, sheetYears: map[int]bool{}, reasons: map[string]string{}}
 	for y := sheetYear - 3; y <= sheetYear; y++ {
 		b.years = append(b.years, y)
 	}
@@ -165,6 +166,9 @@ func (b *indexBuilder) add(sm lifecycle.Summary) {
 			b.counts[d.Signal]++
 		}
 	}
+	if sm.Signals.Has(lifecycle.SignalReflectionContradicted) {
+		b.reasons[sm.ID] = sm.PrevChangeReason
+	}
 	b.rows = append(b.rows, r)
 }
 
@@ -199,22 +203,23 @@ func nonNil(s []string) []string {
 	return s
 }
 
-// indexData は index.html に渡すデータ。
+// indexData は index.html に渡すデータ。Entry は入口（ハッシュなしで開いたとき）に出す。
 type indexData struct {
-	JSON template.JS
-	Meta Meta
+	JSON  template.JS
+	Meta  Meta
+	Entry Entry
 }
 
 // writeIndex は一覧ページを書く。JSON は encoding/json の既定エスケープ（< > & を \u 化）で
 // </script> の混入を防ぎ、template.JS で html/template の再エスケープを避ける。
-func writeIndex(w io.Writer, p Payload) error {
+func writeIndex(w io.Writer, p Payload, e Entry) error {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(true)
 	if err := enc.Encode(p); err != nil {
 		return err
 	}
-	return templates.ExecuteTemplate(w, "index.html", indexData{JSON: template.JS(bytes.TrimSpace(buf.Bytes())), Meta: p.Meta})
+	return templates.ExecuteTemplate(w, "index.html", indexData{JSON: template.JS(bytes.TrimSpace(buf.Bytes())), Meta: p.Meta, Entry: e})
 }
 
 // listGroup は list.html の府省庁ごとのまとまり。

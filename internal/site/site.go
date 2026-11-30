@@ -147,7 +147,7 @@ func BuildMulti(src MultiSource, out string, opt Options) (Stats, error) {
 	}
 	p := ib.payload(sheetYear, actualYear, opt.Thresholds.WithDefaults(), generated)
 	for name, fn := range map[string]func(io.Writer) error{
-		"index.html": func(w io.Writer) error { return writeIndex(w, p) },
+		"index.html": func(w io.Writer) error { return writeIndex(w, p, ib.entry()) },
 		"list.html":  func(w io.Writer) error { return writeList(w, p) },
 		"terms.html": writeTerms,
 	} {
