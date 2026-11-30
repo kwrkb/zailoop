@@ -200,7 +200,7 @@ func text(p *printer, lc *lifecycle.Lifecycle) {
 		p.kv("  うち要望額", Yen(r.Demand))
 	}
 	if r.ChangeReason != "" {
-		p.kv("  主な増減理由", r.ChangeReason)
+		p.kv(fmt.Sprintf("  主な増減理由（FY%d 要求）", r.RequestYear), r.ChangeReason)
 	}
 
 	// 支出先

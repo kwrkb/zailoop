@@ -117,6 +117,7 @@ type Loop struct {
 	ReflectedGeneral rs.Yen // S の反映額（一般会計）
 	Initial          rs.Yen // FY S 当初（S シート）
 	NextRequest      rs.Yen // FY S+1 概算要求（S シート）
+	ChangeReason     string // FY S+1 概算要求の主な増減理由（S シート。要求時の説明で、成立した当初予算の説明ではない）
 	NextInitial      rs.Yen // FY S+1 当初（S+1 シート）。Closed のときだけ有効
 	Executed         rs.Yen // FY S 執行（S+1 シートで確定）
 	ExecRate         rs.Ratio
@@ -278,6 +279,7 @@ func trackLoops(ss []*rs.Sheet, lcs []*Lifecycle, th Thresholds) []Loop {
 			ReflectedGeneral: lc.Reflection.ReflectedGeneral,
 			Initial:          lc.Reflection.NextInitial, // Build の NextInitial は FY N+1 = FY S の当初
 			NextRequest:      lc.Reflection.Amount,      // FY S+1 の概算要求
+			ChangeReason:     lc.Reflection.ChangeReason,
 		}
 		if lc.Reflection.NextInitialState != StateOK {
 			lp.Initial = rs.Yen{}
@@ -333,6 +335,7 @@ func SummarizeTimeline(tl *Timeline, th Thresholds) Summary {
 		prev := tl.Loops[len(tl.Loops)-2] // 最新の 1 つ前のシートのループ（Closed になりうる）
 		sm.PrevReflection = prev.Reflection
 		sm.PrevInitial = prev.Initial
+		sm.PrevChangeReason = prev.ChangeReason
 		sm.LoopVerdict = prev.Verdict
 		sm.Signals |= prev.Signals
 	}

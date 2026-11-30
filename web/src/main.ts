@@ -21,6 +21,15 @@ function main() {
   const { meta, rows } = decode(payload);
 
   const render = () => {
+    // ハッシュなしは入口（index.html の #entry）。一覧などは描かず、タブを開いたら入口を隠す。
+    // 入口がない（単年度の生成や反映要確認が 0 件）ときは、これまでどおり一覧を出す
+    const entry = (location.hash === "" || location.hash === "#") && document.getElementById("entry") !== null;
+    document.body.classList.toggle("has-view", !entry);
+    if (entry) {
+      for (const a of document.querySelectorAll<HTMLAnchorElement>("#nav a")) a.classList.remove("on");
+      root.replaceChildren();
+      return;
+    }
     const { view, params } = parseHash(location.hash);
     const update = (p: URLSearchParams) => {
       const next = buildHash(view, p);
@@ -49,13 +58,18 @@ function main() {
 
   let focusedName: string | null = null;
   let focusedPos = 0;
-  root.addEventListener("input", (e) => {
-    const t = e.target as HTMLInputElement;
-    if (t.type === "search") {
-      focusedName = "search";
-      focusedPos = t.selectionStart ?? t.value.length;
-    }
-  });
+  // 捕捉段階で覚える。検索欄自身の oninput が先に描き直すと、バブリングでは間に合わずフォーカスが外れる
+  root.addEventListener(
+    "input",
+    (e) => {
+      const t = e.target as HTMLInputElement;
+      if (t.type === "search") {
+        focusedName = "search";
+        focusedPos = t.selectionStart ?? t.value.length;
+      }
+    },
+    true,
+  );
   function restoreFocus(el: HTMLElement) {
     if (focusedName !== "search") return;
     const input = el.querySelector<HTMLInputElement>('input[type="search"]');
@@ -66,7 +80,28 @@ function main() {
     focusedName = null;
   }
 
+  // 入口の検索欄: 打ち始めたら一覧に移り、一覧の検索欄で続きを打てるようにする
+  const entrySearch = document.querySelector<HTMLFormElement>(".db form");
+  entrySearch?.addEventListener("submit", (e) => e.preventDefault());
+  // hashchange を待つと、描き直すまでの間に打った文字が入口の欄に残るので、その場で移って描く（戻るは popstate で描く）
+  const toList = (t: HTMLInputElement) => {
+    // 変換確定の後に input が続くブラウザでは、移った後の空の欄で二度目が来るので何もしない
+    if (t.value === "") return;
+    focusedName = "search";
+    focusedPos = t.value.length;
+    history.pushState(null, "", buildHash("list", new URLSearchParams({ q: t.value })));
+    t.value = "";
+    render();
+  };
+  // IME の変換中に移ると変換が切れるので、確定（compositionend）まで待つ
+  entrySearch?.addEventListener("input", (e) => {
+    if ((e as InputEvent).isComposing) return;
+    toList(e.target as HTMLInputElement);
+  });
+  entrySearch?.addEventListener("compositionend", (e) => toList(e.target as HTMLInputElement));
+
   window.addEventListener("hashchange", render);
+  window.addEventListener("popstate", render);
   render();
 }
 

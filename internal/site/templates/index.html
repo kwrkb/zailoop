@@ -9,10 +9,34 @@
 </head>
 <body class="index">
 <header>
-  <h1>zailoop <small class="muted">予算事業の「要求→成立→執行→決算→評価→翌年度反映」を事業単位で見る</small></h1>
-  <p class="axis">{{.Meta.SheetYear}}年度シート {{.Meta.Count}} 事業 ／ 軸: FY{{.Meta.ActualYear}} 執行実績</p>
-  <nav id="nav"><a href="#list">一覧</a> <a href="#gaps">ループの断絶</a> <a href="#outcomes">成果指標</a> <a href="#loops">ループ検証</a> <a href="list.html">JS なし一覧</a> <a href="terms.html">用語</a></nav>
+  <h1><a class="home" href="index.html">zailoop</a> <small class="muted">国の予算事業を 1 件ずつ、要求から翌年度まで通して見る</small></h1>
 </header>
+{{- with .Entry}}{{if .Picks}}
+<section id="entry" class="entry">
+  <div class="pick-h"><h2>「減らす」と書いた翌年度に、増えた事業</h2>
+    <p>{{.PrevSheet}}年度のシートで「縮減・廃止・終了予定」とし、FY{{inc .PrevSheet}} の当初予算が増えた事業（増えた額の順）</p></div>
+  <div class="cards">
+    {{- range .Picks}}
+    <a class="card" href="p/{{.ID}}.html">
+      <span class="q">方針は「{{.Reflection}}」</span>
+      <span class="nm">{{.Name}}</span>
+      <div class="vis pair">{{range .Bars}}<span class="lab">{{.Label}}</span><span class="b{{if .Up}} up{{end}}" style="width:{{.Width}}%"></span><span class="val">{{.Value}}</span>{{end}}</div>
+      <p class="say">当初予算が <b>{{.Big}}</b></p>
+      <p class="why"{{with .Reason}} title="{{.}}"{{end}}><span>{{.ReasonYear}}年度シートに書かれた要求時の増減理由</span>{{with .Reason}}{{.}}{{else}}<em class="none">記載なし</em>{{end}}</p>
+      <span class="go">この事業のライフサイクルを見る →</span>
+    </a>
+    {{- end}}
+  </div>
+  {{- if .Rest}}<p class="rest"><a href="#loops?v=3">ほかの {{.Rest}} 事業も見る →</a></p>{{end}}
+  <p class="fine">事業の再編や単価の変動などでも起こります。zailoop 独自の目印で、不正や無駄の判定ではありません。</p>
+</section>
+{{- end}}{{end}}
+<section class="db">
+  <h2 class="db-h">データベース <small>全 {{.Entry.Total}} 事業を検索・絞り込み</small></h2>
+  <form class="bigsearch" action="list.html" role="search"><input type="search" name="q" placeholder="事業名・予算事業ID で探す" aria-label="事業を探す"></form>
+</section>
+<nav id="nav"><a href="#list">一覧</a> <a href="#gaps">ループの断絶</a> <a href="#outcomes">成果指標</a> <a href="#loops">ループ検証</a> <a href="list.html">JS なし一覧</a> <a href="terms.html">用語</a></nav>
+<p class="axis">{{.Meta.SheetYear}}年度シート {{.Meta.Count}} 事業 ／ 軸: FY{{.Meta.ActualYear}} 執行実績</p>
 <noscript><p>JavaScript が無効です。事業一覧は <a href="list.html">list.html</a> を参照してください。</p></noscript>
 <main id="app"></main>
 <footer>

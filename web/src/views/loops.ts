@@ -26,7 +26,11 @@ export function renderLoops(root: HTMLElement, rows: Row[], meta: Meta, params: 
     return;
   }
 
-  const scoped = applyFilter(rows, { ministry: m });
+  // 前年シートの反映状況と比べるのは基準のシート年度の行だけ。古いシートの行はもう 1 年前のループになり、見出しの年度と合わない
+  const scoped = applyFilter(
+    rows.filter((r) => r.sheetYear === meta.sheetYear),
+    { ministry: m },
+  );
   const cells = crosstab(scoped, ORDER);
   const list = sortRows(
     scoped.filter((r) => {
@@ -96,7 +100,7 @@ export function renderLoops(root: HTMLElement, rows: Row[], meta: Meta, params: 
 
   root.replaceChildren(
     h("h2", {}, "ループ検証", h("small", { class: "muted" }, ` ${prevYear}年度シートの「概算要求への反映状況」が、${prevYear + 1}年度シートの当初予算にどう現れたか`)),
-    h("p", { class: "muted" }, `比較は FY${prevYear} 当初（${prevYear}年度シート）と FY${prevYear + 1} 当初（${prevYear + 1}年度シート）。縮減・廃止・終了予定だったのに翌年度の当初予算が増えた事業を「反映要確認」とします。事業の再編・移管などでも起こり、不正や無駄を示すものではありません。人が詳しく調べる候補を絞り込むための、このサイト独自の目印です。`),
+    h("p", { class: "muted" }, `比較は FY${prevYear} 当初（${prevYear}年度シート）と FY${prevYear + 1} 当初（${prevYear + 1}年度シート）。縮減・廃止・終了予定だったのに翌年度の当初予算が増えた事業を「反映要確認」とします。事業の再編・移管などでも起こり、不正や無駄を示すものではありません。人が詳しく調べる候補を絞り込むための、このサイト独自の目印です。${meta.sheetYear}年度シートに載っていない事業は、比べる年度が 1 年ずれるため含みません。`),
     controls,
     table,
     summaryLine(list.length, scoped.length),

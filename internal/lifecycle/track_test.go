@@ -62,7 +62,14 @@ func TestTrack884(t *testing.T) {
 	if l25.Closed || l25.Verdict != VerdictUnknown || l25.Reflection != "現状通り" {
 		t.Errorf("loop 2025 = %+v", l25)
 	}
+	// 2024 シートに書かれた FY2025 要求の増減理由がループに付き、サマリでは前年シートの理由になる
+	if l24.ChangeReason != "庁費：調査研究経費等による増" {
+		t.Errorf("loop 2024 reason = %q", l24.ChangeReason)
+	}
 	sm := SummarizeTimeline(tl, Thresholds{})
+	if sm.PrevChangeReason != "庁費：調査研究経費等による増" {
+		t.Errorf("summary reason = %q", sm.PrevChangeReason)
+	}
 	if sm.ID != "884" || sm.PrevReflection != "縮減" || sm.LoopVerdict != VerdictConsistent || !sm.Renamed || len(sm.SheetYears) != 2 || sm.Initial.Value != 11200000 {
 		t.Errorf("summary = %+v", sm)
 	}
