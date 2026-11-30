@@ -467,5 +467,18 @@ func ReflectedNote(sheetYear int, r lifecycle.Reflection) string {
 	if _, known := lifecycle.ReflectedDecreaseNegative(sheetYear); !known {
 		return fmt.Sprintf("シートの記入どおりの値。%d年度シートが減額をどちらの符号で書いているかは確かめていない。", sheetYear)
 	}
-	return fmt.Sprintf("シートの記入どおりの値。%d年度シートは%sしている（このサイトの調べ。2024年度シートは負、2025・2026年度シートは正）。", sheetYear, ReflectedSign(sheetYear))
+	return fmt.Sprintf("シートの記入どおりの値。%d年度シートは%sしている（このサイトの調べ。%s）。", sheetYear, ReflectedSign(sheetYear), ReflectedSignSummary())
+}
+
+// ReflectedSignSummary は、確かめた年度ごとの減額の符号の書き方。例: 「2024年度シートは負、2025・2026年度シートは正」。
+func ReflectedSignSummary() string {
+	neg, pos := lifecycle.ReflectedSignYears()
+	sheets := func(ys []int) string {
+		s := make([]string, len(ys))
+		for i, y := range ys {
+			s[i] = strconv.Itoa(y)
+		}
+		return strings.Join(s, "・") + "年度シート"
+	}
+	return fmt.Sprintf("%sは負、%sは正", sheets(neg), sheets(pos))
 }

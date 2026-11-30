@@ -2,6 +2,7 @@ package lifecycle
 
 import (
 	"math"
+	"slices"
 
 	"github.com/kwrkb/zailoop/internal/rs"
 )
@@ -11,64 +12,64 @@ import (
 // 読み込み（rs）と表示はシートの原値のまま扱い、年度をまたいで比べる・足すときだけ
 // ReflectedChange で「減額を負」に揃える。Signal・Verdict は反映額を使わない。
 
-// reflectedSigns は、シートの原値に掛けると「減額を負」になる係数。全件の分布を確かめた年度だけを載せる。
+// decreaseNegative は、シート年度ごとに反映額が減額を負の値で書いているか。全件の分布を確かめた年度だけを載せる。
 // 載っていない年度は推測で変換しない（ReflectedChange は無効になる）。
-var reflectedSigns = map[int]int64{
-	2024: 1,
-	2025: -1,
-	2026: -1,
+var decreaseNegative = map[int]bool{
+	2024: true,
+	2025: false,
+	2026: false,
 }
 
 // ReflectedDecreaseNegative はシート年度 sheetYear の反映額が減額を負の値で書いているか。
 // known が false なら書き方を確かめていない年度。
 func ReflectedDecreaseNegative(sheetYear int) (negative, known bool) {
-	f, ok := reflectedSigns[sheetYear]
-	return f > 0, ok
+	negative, known = decreaseNegative[sheetYear]
+	return negative, known
+}
+
+// ReflectedSignYears は符号の書き方を確かめたシート年度を、減額を負で書く年度と正で書く年度に分けて昇順で返す。
+func ReflectedSignYears() (negative, positive []int) {
+	for y, neg := range decreaseNegative {
+		if neg {
+			negative = append(negative, y)
+		} else {
+			positive = append(positive, y)
+		}
+	}
+	slices.Sort(negative)
+	slices.Sort(positive)
+	return negative, positive
 }
 
 // ReflectedRaw は反映額の一般会計と特別会計（勘定ごと）をシートの原値のまま足したもの。
 // 符号の向きはシート年度による。どれも空欄なら無効、桁あふれも無効にする。
 func ReflectedRaw(r Reflection) rs.Yen {
-	return sumReflected(r, 1)
+	sum := r.ReflectedGeneral
+	for _, sp := range r.ReflectedSpecial {
+		v := sp.Amount.Value
+		switch {
+		case !sp.Amount.Valid:
+			continue
+		case (v > 0 && sum.Value > math.MaxInt64-v) || (v < 0 && sum.Value < math.MinInt64-v):
+			return rs.Yen{}
+		}
+		sum = rs.Yen{Value: sum.Value + v, Valid: true}
+	}
+	return sum
 }
 
 // ReflectedChange は反映額の合計を「減額を負」に揃えた値。符号の書き方を確かめていない
 // シート年度では無効。絶対値にはしない（逆の符号で書かれた行があれば、そのまま逆に残る）。
 func ReflectedChange(sheetYear int, r Reflection) rs.Yen {
-	f, ok := reflectedSigns[sheetYear]
-	if !ok {
+	neg, known := decreaseNegative[sheetYear]
+	raw := ReflectedRaw(r)
+	switch {
+	case !known || !raw.Valid:
+		return rs.Yen{}
+	case neg:
+		return raw
+	case raw.Value == math.MinInt64:
 		return rs.Yen{}
 	}
-	return sumReflected(r, f)
-}
-
-func sumReflected(r Reflection, f int64) rs.Yen {
-	var sum rs.Yen
-	add := func(y rs.Yen) bool {
-		if !y.Valid {
-			return true
-		}
-		v := y.Value
-		if f < 0 {
-			if v == math.MinInt64 {
-				return false
-			}
-			v = -v
-		}
-		if (v > 0 && sum.Value > math.MaxInt64-v) || (v < 0 && sum.Value < math.MinInt64-v) {
-			return false
-		}
-		sum.Value += v
-		sum.Valid = true
-		return true
-	}
-	if !add(r.ReflectedGeneral) {
-		return rs.Yen{}
-	}
-	for _, sp := range r.ReflectedSpecial {
-		if !add(sp.Amount) {
-			return rs.Yen{}
-		}
-	}
-	return sum
+	return rs.Yen{Value: -raw.Value, Valid: true}
 }
