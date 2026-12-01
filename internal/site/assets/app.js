@@ -293,9 +293,9 @@
     const n2 = bins.length || 1;
     const w = 100 / n2;
     const bars = bins.map((b, i) => {
-      const h2 = b.count / max * 40;
+      const h2 = b.count / max * 32;
       const x = i * w;
-      return `<rect x="${(x + 2).toFixed(1)}" y="${(40 - h2).toFixed(1)}" width="${(w - 4).toFixed(1)}" height="${h2.toFixed(1)}"><title>${esc(b.label)}: ${b.count}</title></rect><text x="${(x + w / 2).toFixed(1)}" y="47" text-anchor="middle">${esc(b.label)}</text><text x="${(x + w / 2).toFixed(1)}" y="${Math.max(6, 40 - h2 - 2).toFixed(1)}" text-anchor="middle" class="count">${b.count}</text>`;
+      return `<rect x="${(x + 2).toFixed(1)}" y="${(40 - h2).toFixed(1)}" width="${(w - 4).toFixed(1)}" height="${h2.toFixed(1)}"><title>${esc(b.label)}: ${b.count}</title></rect><text x="${(x + w / 2).toFixed(1)}" y="47" text-anchor="middle">${esc(b.label)}</text><text x="${(x + w / 2).toFixed(1)}" y="${(40 - h2 - 2).toFixed(1)}" text-anchor="middle" class="count">${b.count}</text>`;
     }).join("");
     return `<svg class="hist" viewBox="0 0 100 50">${bars}</svg>`;
   }

@@ -158,3 +158,49 @@ func TestDetailDataSource(t *testing.T) {
 		}
 	}
 }
+
+func TestDetailOutcomesCollapseOverTen(t *testing.T) {
+	for n, collapsed := range map[int]bool{10: false, 12: true} {
+		s := &rs.Sheet{FiscalYear: 2025, Project: rs.Project{ID: "1", Name: "x"}}
+		for i := 0; i < n; i++ {
+			s.Indicators = append(s.Indicators, rs.Indicator{Kind: "アウトカム", Metric: fmt.Sprintf("指標%02d", i), Actuals: map[int]string{2024: "1"}})
+		}
+		tl := lifecycle.Track([]*rs.Sheet{s}, lifecycle.Thresholds{})
+		var buf bytes.Buffer
+		if err := writeDetail(&buf, tl, lifecycle.SummarizeTimeline(tl, lifecycle.Thresholds{}), lifecycle.Thresholds{}, nil, "now"); err != nil {
+			t.Fatal(err)
+		}
+		out := buf.String()
+		if got := strings.Contains(out, "残り 2 件を表示（全 12 件）</summary>"); got != collapsed {
+			t.Errorf("%d outcomes: collapsed = %v, want %v", n, got, collapsed)
+		}
+		for i := 0; i < n; i++ { // 折りたたんでも全行を出す
+			if !strings.Contains(out, fmt.Sprintf("指標%02d", i)) {
+				t.Errorf("%d outcomes: 指標%02d missing", n, i)
+			}
+		}
+		if collapsed && strings.Index(out, "指標09") > strings.Index(out, "<details class=\"more-outcomes\">") {
+			t.Errorf("first 10 outcomes should be outside <details>")
+		}
+	}
+}
+
+func TestDetailYearBarsUnsettledExecution(t *testing.T) {
+	s := &rs.Sheet{FiscalYear: 2025, Project: rs.Project{ID: "1", Name: "x"}, Budgets: []rs.BudgetYear{
+		{Year: 2024, HasTotal: true, Total: rs.BudgetTotal{Initial: y(100), Current: y(100), Executed: y(0)}},
+		{Year: 2025, HasTotal: true, Total: rs.BudgetTotal{Initial: y(100), Executed: y(0)}},
+	}}
+	tl := lifecycle.Track([]*rs.Sheet{s}, lifecycle.Thresholds{})
+	var buf bytes.Buffer
+	if err := writeDetail(&buf, tl, lifecycle.SummarizeTimeline(tl, lifecycle.Thresholds{}), lifecycle.Thresholds{}, nil, "now"); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	i := strings.Index(out, `<table class="yeartable">`)
+	j := strings.Index(out[i:], "</table>")
+	table := out[i : i+j]
+	rows := strings.Split(table, "<tr><th>")[2:] // [0] は表の先頭、[1] は見出し行
+	if len(rows) != 2 || !strings.Contains(rows[0], "0 円") || !strings.Contains(rows[1], "未確定") {
+		t.Errorf("year bars = %s", table)
+	}
+}
