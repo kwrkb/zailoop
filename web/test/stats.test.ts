@@ -23,7 +23,7 @@ test("countSignals", () => {
 });
 
 test("crosstab groups by previous reflection and delta direction", () => {
-  const mk = (reflection: string, initial: number | null, nextInitial: number | null) => ({ sheet: 2024, reflection, initial, nextInitial, verdict: 0 });
+  const mk = (reflection: string, initial: number | null, nextInitial: number | null) => ({ sheet: 2024, reflection, initial, nextInitial, verdict: 0, nextReflection: "" });
   const cells = crosstab([mk("縮減", 100, 90), mk("縮減", 100, 100), mk("現状通り", 50, 60), mk("", 10, 5), mk("縮減", null, 5)], ["縮減", "廃止", "現状通り", "(空)"]);
   assert.deepEqual(cells.map((c) => [c.reflection, c.down, c.same, c.up]), [["縮減", 1, 1, 0], ["現状通り", 0, 0, 1], ["(空)", 1, 0, 0]]);
 });

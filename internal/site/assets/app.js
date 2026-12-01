@@ -4,16 +4,21 @@
   function loopFor(r, sheet) {
     if (sheet === r.sheetYear - 1) {
       if (!r.prevReflection && r.prevInitial === null && r.verdict === 0) return null;
-      return { sheet, reflection: r.prevReflection, initial: r.prevInitial, nextInitial: r.nextInitial, verdict: r.verdict };
+      return { sheet, reflection: r.prevReflection, initial: r.prevInitial, nextInitial: r.nextInitial, verdict: r.verdict, nextReflection: r.reflection };
     }
     return r.pastLoops.find((l) => l.sheet === sheet) ?? null;
   }
   function reflectionIn(r, sheet) {
     if (sheet === r.sheetYear) return r.reflection;
-    return loopFor(r, sheet)?.reflection ?? "";
+    return loopFor(r, sheet)?.reflection ?? loopFor(r, sheet - 1)?.nextReflection ?? "";
   }
   function loopSheets(meta) {
     return meta.sheetYears.filter((y) => meta.sheetYears.includes(y + 1));
+  }
+  function defaultLoopSheet(meta) {
+    const sheets = loopSheets(meta);
+    if (sheets.includes(meta.sheetYear - 1)) return meta.sheetYear - 1;
+    return sheets[sheets.length - 1] ?? null;
   }
   var VERDICT_LABEL = { 0: "\u4E0D\u660E", 1: "\u5224\u5B9A\u5BFE\u8C61\u5916", 2: "\u6574\u5408", 3: "\u53CD\u6620\u8981\u78BA\u8A8D" };
   var n = (v) => v === void 0 ? null : v;
@@ -48,12 +53,13 @@
       prevReflection: r.pr && r.pr > 0 ? meta.reflections[r.pr - 1] ?? "" : "",
       prevInitial: n(r.pi),
       verdict: r.lv ?? 0,
-      pastLoops: (r.pl ?? []).map(([sheet, refl, initial, nextInitial, verdict]) => ({
+      pastLoops: (r.pl ?? []).map(([sheet, refl, initial, nextInitial, verdict, nextRefl]) => ({
         sheet,
         reflection: refl > 0 ? meta.reflections[refl - 1] ?? "" : "",
         initial,
         nextInitial,
-        verdict
+        verdict,
+        nextReflection: nextRefl > 0 ? meta.reflections[nextRefl - 1] ?? "" : ""
       })),
       renamed: r.rn ?? false,
       sheetYear: r.sy ?? meta.sheetYear,
@@ -755,15 +761,17 @@
     const setAll = (changes) => update(withParams(params, { ...changes, n: null }));
     const sheets = loopSheets(meta);
     const latest = sheets.includes(meta.sheetYear - 1) ? meta.sheetYear - 1 : null;
-    if (latest === null) {
+    const fallback = defaultLoopSheet(meta);
+    if (fallback === null) {
+      const msg = meta.sheetYears.length <= 1 ? "\u3053\u306E\u30B5\u30A4\u30C8\u306F 1 \u5E74\u5EA6\u5206\u306E\u30B7\u30FC\u30C8\u3060\u3051\u3067\u751F\u6210\u3055\u308C\u3066\u3044\u307E\u3059\u3002" : `\u3053\u306E\u30B5\u30A4\u30C8\u306E\u30B7\u30FC\u30C8\uFF08${meta.sheetYears.join("\u30FB")} \u5E74\u5EA6\uFF09\u306B\u306F\u3001\u9023\u7D9A\u3059\u308B\u5E74\u5EA6\u306E\u7D44\u304C\u3042\u308A\u307E\u305B\u3093\u3002`;
       root.replaceChildren(
         h("h2", {}, "\u30EB\u30FC\u30D7\u691C\u8A3C"),
-        h("p", { class: "muted" }, "\u3053\u306E\u30B5\u30A4\u30C8\u306F 1 \u5E74\u5EA6\u5206\u306E\u30B7\u30FC\u30C8\u3060\u3051\u3067\u751F\u6210\u3055\u308C\u3066\u3044\u307E\u3059\u3002\u7FCC\u5E74\u306E\u30B7\u30FC\u30C8\u3068\u7A81\u304D\u5408\u308F\u305B\u308B\u306B\u306F zailoop build --years 2024,2025 \u306E\u3088\u3046\u306B\u9023\u7D9A\u3059\u308B\u8907\u6570\u5E74\u5EA6\u3092\u6307\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002")
+        h("p", { class: "muted" }, `${msg}\u7FCC\u5E74\u306E\u30B7\u30FC\u30C8\u3068\u7A81\u304D\u5408\u308F\u305B\u308B\u306B\u306F zailoop build --years 2024,2025 \u306E\u3088\u3046\u306B\u9023\u7D9A\u3059\u308B\u8907\u6570\u5E74\u5EA6\u3092\u6307\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002`)
       );
       return;
     }
     const y = Number(params.get("y"));
-    const S = sheets.includes(y) ? y : latest;
+    const S = sheets.includes(y) ? y : fallback;
     const isLatest = S === latest;
     const base = isLatest ? rows.filter((r) => r.sheetYear === meta.sheetYear) : rows.filter((r) => loopFor(r, S) !== null);
     const scoped = applyFilter(base, { ministry: m, q });
@@ -806,7 +814,7 @@
       "y",
       [...sheets].reverse().map((s) => ({ value: String(s), label: `${s}\u2192${s + 1} \u5E74\u5EA6\u30B7\u30FC\u30C8${s === latest ? "\uFF08\u6700\u65B0\uFF09" : ""}` })),
       String(S),
-      (v) => setAll({ y: Number(v) === latest ? null : v, r: null, d: null })
+      (v) => setAll({ y: Number(v) === fallback ? null : v, r: null, d: null })
     ) : null;
     const controls = h(
       "div",

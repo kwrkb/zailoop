@@ -212,6 +212,27 @@ func TestTrackGapSheetYears(t *testing.T) {
 	}
 }
 
+// 2024・2025・2027 年度のシートがある事業: 2025 年度シートのループは閉じないが、
+// 2024→2025 の過去のループに 2025 年度シートの反映状況を持つ（横断ビューの「S+1 反映」の列）。
+func TestTrackPastLoopNextReflection(t *testing.T) {
+	sheet := func(fy int, refl string) *rs.Sheet {
+		return &rs.Sheet{FiscalYear: fy, Project: rs.Project{ID: "1"}, Budgets: []rs.BudgetYear{
+			{Year: fy, HasTotal: true, Total: rs.BudgetTotal{Initial: y(100)}},
+		}, Evaluation: rs.Evaluation{Reflection: refl}}
+	}
+	tl := Track([]*rs.Sheet{sheet(2024, "縮減"), sheet(2025, "現状通り"), sheet(2027, "廃止")}, Thresholds{})
+	if _, ok := tl.PrevLoop(); ok {
+		t.Errorf("PrevLoop should be absent for sheets %v", tl.SheetYears)
+	}
+	if lp := tl.Loops[1]; lp.Closed || lp.NextReflection != "" {
+		t.Errorf("2025 loop = %+v", lp)
+	}
+	sm := SummarizeTimeline(tl, Thresholds{})
+	if len(sm.PastLoops) != 1 || sm.PastLoops[0].SheetYear != 2024 || sm.PastLoops[0].NextReflection != "現状通り" {
+		t.Errorf("past loops = %+v", sm.PastLoops)
+	}
+}
+
 func TestTrackSingleSheet(t *testing.T) {
 	tl := Track([]*rs.Sheet{sheet884()}, Thresholds{})
 	if len(tl.Loops) != 1 || tl.Loops[0].Closed || len(tl.Years) != 4 {

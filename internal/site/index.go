@@ -46,19 +46,21 @@ type Row struct {
 	SheetYear  int        `json:"sy,omitempty"` // この行の最新シートの事業年度（Meta.SheetYear と違うときだけ）。実績は sy−1 年度
 }
 
-// PastLoop は過去の閉じたループ 1 つ。JSON では [シート年度, 反映状況, FY S 当初, FY S+1 当初, 判定] の配列にする
+// PastLoop は過去の閉じたループ 1 つ。JSON では [シート年度, 反映状況, FY S 当初, FY S+1 当初, 判定, S+1 の反映状況] の配列にする
 // （4,800 事業ほどに付くので、キー名を繰り返さない）。反映状況は Meta.Reflections の添字 + 1（0 はなし）、
 // 当初は無効なら null、判定は LoopVerdict。判定は lifecycle のものをそのまま入れ、ここでは判定しない。
+// S+1 の反映状況は、S+1 のシートのループが閉じていない（S+2 のシートがない）事業でも横断ビューに出せるように持つ。
 type PastLoop struct {
-	Sheet       int
-	Reflection  int
-	Initial     *int64
-	NextInitial *int64
-	Verdict     int
+	Sheet          int
+	Reflection     int
+	Initial        *int64
+	NextInitial    *int64
+	Verdict        int
+	NextReflection int
 }
 
 func (p PastLoop) MarshalJSON() ([]byte, error) {
-	return json.Marshal([]any{p.Sheet, p.Reflection, p.Initial, p.NextInitial, p.Verdict})
+	return json.Marshal([]any{p.Sheet, p.Reflection, p.Initial, p.NextInitial, p.Verdict, p.NextReflection})
 }
 
 // SignalMeta は Signal の説明と件数。
@@ -152,6 +154,9 @@ func (b *indexBuilder) add(sm lifecycle.Summary) {
 		pl := PastLoop{Sheet: lp.SheetYear, Initial: yenPtr(lp.Initial), NextInitial: yenPtr(lp.NextInitial), Verdict: int(lp.Verdict)}
 		if lp.Reflection != "" {
 			pl.Reflection = b.reflections.get(lp.Reflection) + 1
+		}
+		if lp.NextReflection != "" {
+			pl.NextReflection = b.reflections.get(lp.NextReflection) + 1
 		}
 		r.PastLoops = append(r.PastLoops, pl)
 	}

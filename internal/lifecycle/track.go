@@ -119,6 +119,7 @@ type Loop struct {
 	NextRequest      rs.Yen // FY S+1 概算要求（S シート）
 	ChangeReason     string // FY S+1 概算要求の主な増減理由（S シート。要求時の説明で、成立した当初予算の説明ではない）
 	NextInitial      rs.Yen // FY S+1 当初（S+1 シート）。Closed のときだけ有効
+	NextReflection   string // S+1 シートの反映状況。Closed のときだけ（S+1 のループが閉じていなくても、横断ビューで S+1 の反映を出せるように持つ）
 	Executed         rs.Yen // FY S 執行（S+1 シートで確定）
 	ExecRate         rs.Ratio
 	Closed           bool // S+1 のシートがある
@@ -308,6 +309,7 @@ func trackLoops(ss []*rs.Sheet, lcs []*Lifecycle, th Thresholds) []Loop {
 			}
 			lp.Closed = true
 			next := lcs[j] // N = S
+			lp.NextReflection = next.Reflection.Status
 			if next.Enacted.State == StateOK {
 				lp.Executed, lp.ExecRate = next.Execution.Executed, next.Execution.Rate
 				if next.Execution.State != StateOK {

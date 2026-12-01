@@ -1,4 +1,4 @@
-import { VERDICT_LABEL, loopFor, loopSheets, reflectionIn, type LoopRec, type Meta, type Row } from "../data.ts";
+import { VERDICT_LABEL, defaultLoopSheet, loopFor, loopSheets, reflectionIn, type LoopRec, type Meta, type Row } from "../data.ts";
 import { h } from "../dom.ts";
 import { applyFilter, loopDelta, parseSort, sortRows, sortValue, type SortKey } from "../filter.ts";
 import { crosstab } from "../stats.ts";
@@ -18,18 +18,24 @@ export function renderLoops(root: HTMLElement, rows: Row[], meta: Meta, params: 
   const set = (k: string, v: string) => setAll({ [k]: v });
   const setAll = (changes: Record<string, string | null>) => update(withParams(params, { ...changes, n: null }));
 
-  // 比べられるシート年度 S（S と S+1 の両方のシートがある）。既定は基準のシート年度の 1 年前（入口・一覧と同じループ）
+  // 比べられるシート年度 S（S と S+1 の両方のシートがある）。既定は基準のシート年度の 1 年前（入口・一覧と同じループ）。
+  // 基準のシート年度の前年のシートがない結合（例: 2024・2025・2027）では、比べられる最新の組を既定にする
   const sheets = loopSheets(meta);
   const latest = sheets.includes(meta.sheetYear - 1) ? meta.sheetYear - 1 : null;
-  if (latest === null) {
+  const fallback = defaultLoopSheet(meta);
+  if (fallback === null) {
+    const msg =
+      meta.sheetYears.length <= 1
+        ? "このサイトは 1 年度分のシートだけで生成されています。"
+        : `このサイトのシート（${meta.sheetYears.join("・")} 年度）には、連続する年度の組がありません。`;
     root.replaceChildren(
       h("h2", {}, "ループ検証"),
-      h("p", { class: "muted" }, "このサイトは 1 年度分のシートだけで生成されています。翌年のシートと突き合わせるには zailoop build --years 2024,2025 のように連続する複数年度を指定してください。"),
+      h("p", { class: "muted" }, `${msg}翌年のシートと突き合わせるには zailoop build --years 2024,2025 のように連続する複数年度を指定してください。`),
     );
     return;
   }
   const y = Number(params.get("y"));
-  const S = sheets.includes(y) ? y : latest;
+  const S = sheets.includes(y) ? y : fallback;
   const isLatest = S === latest;
 
   // 既定（最新のループ）は基準のシート年度の行だけ。古いシートの行はもう 1 年前のループになり、見出しの年度と合わない。
@@ -81,7 +87,7 @@ export function renderLoops(root: HTMLElement, rows: Row[], meta: Meta, params: 
           "y",
           [...sheets].reverse().map((s) => ({ value: String(s), label: `${s}→${s + 1} 年度シート${s === latest ? "（最新）" : ""}` })),
           String(S),
-          (v) => setAll({ y: Number(v) === latest ? null : v, r: null, d: null }),
+          (v) => setAll({ y: Number(v) === fallback ? null : v, r: null, d: null }),
         )
       : null;
 
