@@ -29,7 +29,7 @@
 - `YearRow.Revised` は古いシートとの差異（`Revision`、`String()` が注記の文言）。兆候「シート間の改訂」に数えるのは `QualifyingRevisions` で絞ったものだけ（注記はすべての差異）
 - `SummarizeTimeline` は最新シートの `Summary` に `PrevReflection / PrevInitial / LoopVerdict / Renamed` を足す。JSON キーは `pr, pi, lv, rn`。「前年」は `Timeline.PrevLoop`（最新シートの 1 年前のシートの閉じたループ）だけ
 - それより前の閉じたループは `Summary.PastLoops` → JSON `pl`（`[シート年度, 反映の添字+1, FY S 当初, FY S+1 当初, 判定, S+1 の反映の添字+1]` の配列。3 年結合で 4,807 事業・約 180KB）。S+1 の反映は S+1 のループが閉じていない事業（S+2 のシートがない）でも `#loops` の「S+1 反映」に出すため。兆候・入口・一覧の列には使わない
-- フロントの「ループ検証」ビュー（`web/src/views/loops.ts`）は `loopFor(r, S)` で選んだ年度のループを取り、FY S+1 当初 − FY S 当初で増減を出す（判定自体は Go の Verdict）。URL の `y` で年度の組を選ぶ（既定は最新の組で、基準シート年度の行だけ）
+- フロントの「ループ検証」ビュー（`web/src/views/loops.ts`）は `loopFor(r, S)` で選んだ年度のループを取り、FY S+1 当初 − FY S 当初で増減を出す（判定自体は Go の Verdict）。URL の `y` で年度の組を選ぶ（既定は最新の組で、基準シート年度の行だけ。基準シート年度の前年のシートがない結合では `defaultLoopSheet` の比べられる最新の組）
 
 ## 全事業の読み取り（rs.Each）
 
