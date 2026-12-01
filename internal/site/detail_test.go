@@ -204,3 +204,63 @@ func TestDetailYearBarsUnsettledExecution(t *testing.T) {
 		t.Errorf("year bars = %s", table)
 	}
 }
+
+func TestLoopDelta(t *testing.T) {
+	for _, c := range []struct {
+		lp   lifecycle.Loop
+		want string
+	}{
+		{lifecycle.Loop{Closed: true, Initial: y(100e8), NextInitial: y(120e8)}, "+20 億円、+20.0%"},
+		{lifecycle.Loop{Closed: true, Initial: y(100e8), NextInitial: y(95e8)}, "−5 億円、−5.0%"},
+		{lifecycle.Loop{Closed: true, Initial: y(100), NextInitial: y(100)}, "増減なし"},
+		{lifecycle.Loop{Closed: true, Initial: y(0), NextInitial: y(5e4)}, "+5 万円"},
+		{lifecycle.Loop{Closed: false, Initial: y(100), NextInitial: y(200)}, ""},
+		{lifecycle.Loop{Closed: true, Initial: rs.Yen{}, NextInitial: y(200)}, ""},
+	} {
+		if got := loopDelta(c.lp); got != c.want {
+			t.Errorf("loopDelta(%+v) = %q, want %q", c.lp, got, c.want)
+		}
+	}
+}
+
+func TestAmtHTML(t *testing.T) {
+	if got := string(amtHTML(y(161700000000))); got != `1,617 億円<small class="full">161,700,000,000 円</small>` {
+		t.Errorf("amtHTML = %q", got)
+	}
+	if got := string(amtHTML(y(500))); got != "500 円" { // 短い表記と全桁が同じなら 1 行
+		t.Errorf("amtHTML small = %q", got)
+	}
+	if got := string(amtHTML(rs.Yen{})); got != "—" {
+		t.Errorf("amtHTML invalid = %q", got)
+	}
+}
+
+// 複数年度では推移を「年度をまたぐ推移」の 1 つの表にまとめ、執行未確定の年度は横棒なしで未確定と出す
+func TestDetailMultiTimelineMerged(t *testing.T) {
+	s24 := &rs.Sheet{FiscalYear: 2024, Project: rs.Project{ID: "1", Name: "x"}, Budgets: []rs.BudgetYear{
+		{Year: 2023, HasTotal: true, Total: rs.BudgetTotal{Initial: y(100e8), Current: y(100e8), Executed: y(90e8)}},
+		{Year: 2024, HasTotal: true, Total: rs.BudgetTotal{Initial: y(100e8), NextRequest: y(150e8)}},
+	}, Evaluation: rs.Evaluation{Reflection: "縮減"}}
+	s25 := &rs.Sheet{FiscalYear: 2025, Project: rs.Project{ID: "1", Name: "x"}, Budgets: []rs.BudgetYear{
+		{Year: 2024, HasTotal: true, Total: rs.BudgetTotal{Initial: y(100e8), Current: y(100e8), Executed: y(80e8)}},
+		{Year: 2025, HasTotal: true, Total: rs.BudgetTotal{Initial: y(120e8)}},
+	}}
+	tl := lifecycle.Track([]*rs.Sheet{s24, s25}, lifecycle.Thresholds{})
+	var buf bytes.Buffer
+	if err := writeDetail(&buf, tl, lifecycle.SummarizeTimeline(tl, lifecycle.Thresholds{}), lifecycle.Thresholds{}, nil, "now"); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	if strings.Contains(out, "予算年度ごとの推移") || !strings.Contains(out, "年度をまたぐ推移") {
+		t.Errorf("multi-year page should have only the merged timeline")
+	}
+	for _, want := range []string{
+		`<span>100 億円<small class="full">10,000,000,000 円</small></span>`, "<span>未確定</span>",
+		"FY2024 当初 <strong>100 億円</strong> → FY2025 当初 <strong>120 億円</strong>（&#43;20 億円、&#43;20.0%）", // html/template は + を &#43; にする
+		"10,000,000,000 円 → 12,000,000,000 円",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("detail missing %q", want)
+		}
+	}
+}
