@@ -3,12 +3,13 @@ import { h } from "../dom.ts";
 import { applyFilter, parseSort, sortRows } from "../filter.ts";
 import { crosstab } from "../stats.ts";
 import { withParams } from "../state.ts";
-import { PAGE, badges, loopCell, ministryOptions, nameCell, paged, scroll, select, sortOptions, summaryLine, th, yenCell } from "./common.ts";
+import { PAGE, badges, loopCell, ministryOptions, nameCell, paged, scroll, searchInput, select, sortOptions, summaryLine, th, yenCell } from "./common.ts";
 
 const ORDER = ["縮減", "廃止", "終了予定", "予定通り終了", "執行等改善", "年度内に改善を検討", "現状通り", "(空)"];
 
 export function renderLoops(root: HTMLElement, rows: Row[], meta: Meta, params: URLSearchParams, update: (p: URLSearchParams) => void) {
   const m = params.get("m") ?? "";
+  const q = params.get("q") ?? "";
   const refl = params.get("r") ?? "";
   const dir = params.get("d") ?? ""; // down / same / up
   const verdict = params.get("v") ?? ""; // 3 = 反映要確認 など
@@ -29,7 +30,7 @@ export function renderLoops(root: HTMLElement, rows: Row[], meta: Meta, params: 
   // 前年シートの反映状況と比べるのは基準のシート年度の行だけ。古いシートの行はもう 1 年前のループになり、見出しの年度と合わない
   const scoped = applyFilter(
     rows.filter((r) => r.sheetYear === meta.sheetYear),
-    { ministry: m },
+    { ministry: m, q },
   );
   const cells = crosstab(scoped, ORDER);
   const list = sortRows(
@@ -60,6 +61,7 @@ export function renderLoops(root: HTMLElement, rows: Row[], meta: Meta, params: 
   const controls = h(
     "div",
     { class: "controls" },
+    searchInput(q, (v) => set("q", v)),
     select("m", ministryOptions(rows, meta), m, (v) => set("m", v)),
     select(
       "v",

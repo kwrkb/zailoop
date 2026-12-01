@@ -318,7 +318,22 @@
   }
   function th(label, meta, term = "", cls = "") {
     const t = term ? meta.terms.find((x) => x.name === term) : void 0;
-    return h("th", cls ? { class: cls } : {}, t ? h("abbr", { title: t.desc }, label) : label);
+    return h("th", cls ? { class: cls } : {}, t ? h("a", { class: "term", href: `terms.html#${t.id}`, title: t.desc }, label) : label);
+  }
+  function searchInput(q, onSearch) {
+    const search = (el) => {
+      if (el.isConnected && el.value !== q) onSearch(el.value);
+    };
+    return h("input", {
+      type: "search",
+      placeholder: "\u4E8B\u696D\u540D \u307E\u305F\u306F \u4E88\u7B97\u4E8B\u696DID",
+      "aria-label": "\u4E8B\u696D\u540D \u307E\u305F\u306F \u4E88\u7B97\u4E8B\u696DID \u3067\u7D5E\u308A\u8FBC\u3080",
+      value: q,
+      oninput: (e) => {
+        if (!e.isComposing) search(e.target);
+      },
+      oncompositionend: (e) => search(e.target)
+    });
   }
   function amountHead(c, meta) {
     const n2 = meta.actualYear;
@@ -467,6 +482,7 @@
     const selected = (params.get("sig") ?? "").split(",").filter(Boolean);
     const mode = params.get("mode") === "and" ? "and" : "or";
     const m = params.get("m") ?? "";
+    const q = params.get("q") ?? "";
     const sort = parseSort(params.get("sort"), "signals", "desc");
     const shown = Number(params.get("n") ?? PAGE) || PAGE;
     const showAll = params.get("cols") === "all";
@@ -479,7 +495,7 @@
       p.delete("n");
       update(p);
     };
-    const scoped = applyFilter(rows, { ministry: m });
+    const scoped = applyFilter(rows, { ministry: m, q });
     const counts = countSignals(scoped, meta.signals.map((s) => s.code));
     const active = selected.length ? selected : meta.signals.map((s) => s.code);
     const filtered = sortRows(applyFilter(scoped, { signals: active, mode }), sort.key, sort.dir);
@@ -507,6 +523,7 @@
     const controls = h(
       "div",
       { class: "controls" },
+      searchInput(q, (v) => set("q", v)),
       select("m", ministryOptions(rows, meta), m, (v) => set("m", v)),
       select(
         "mode",
@@ -641,24 +658,11 @@
       p.delete("n");
       update(p);
     };
-    const search = (el) => {
-      if (el.isConnected && el.value !== q) set("q", el.value);
-    };
     const filtered = sortRows(applyFilter(rows, { q, ministry: m, category: c }), sort.key, sort.dir);
     const controls = h(
       "div",
       { class: "controls" },
-      h("input", {
-        type: "search",
-        placeholder: "\u4E8B\u696D\u540D \u307E\u305F\u306F \u4E88\u7B97\u4E8B\u696DID",
-        value: q,
-        // IME の変換中に描き直すと欄が作り直されて変換が切れるので、確定（compositionend）まで待つ。
-        // 確定の後にも input が来るブラウザがあり、そのときは欄がもう作り直されているので何もしない
-        oninput: (e) => {
-          if (!e.isComposing) search(e.target);
-        },
-        oncompositionend: (e) => search(e.target)
-      }),
+      searchInput(q, (v) => set("q", v)),
       select("m", ministryOptions(rows, meta), m, (v) => set("m", v)),
       select("c", [{ value: "", label: "\u4E8B\u696D\u533A\u5206: \u3059\u3079\u3066" }, ...meta.categories.map((x) => ({ value: x, label: x }))], c, (v) => set("c", v)),
       select("sort", sortOptions(), `${sort.key}:${sort.dir}`, (v) => set("sort", v)),
@@ -684,7 +688,7 @@
     );
     root.replaceChildren(
       renderOverview(rows, meta, params, update),
-      h("h2", {}, "\u4E00\u89A7", h("small", { class: "muted" }, ` FY${meta.actualYear} \u3092\u8EF8\u306B\u3057\u305F\u91D1\u984D\u3002\u898B\u51FA\u3057\u306E\u70B9\u7DDA\u306F\u7528\u8A9E\u306E\u8AAC\u660E`)),
+      h("h2", {}, "\u4E00\u89A7", h("small", { class: "muted" }, ` FY${meta.actualYear} \u3092\u8EF8\u306B\u3057\u305F\u91D1\u984D\u3002\u898B\u51FA\u3057\u306E\u70B9\u7DDA\u306F\u7528\u8A9E\u306E\u8AAC\u660E\u3078\u306E\u30EA\u30F3\u30AF`)),
       controls,
       summaryLineWithStale(filtered.length, rows.length, filtered, meta),
       scroll(
@@ -713,6 +717,7 @@
   var ORDER = ["\u7E2E\u6E1B", "\u5EC3\u6B62", "\u7D42\u4E86\u4E88\u5B9A", "\u4E88\u5B9A\u901A\u308A\u7D42\u4E86", "\u57F7\u884C\u7B49\u6539\u5584", "\u5E74\u5EA6\u5185\u306B\u6539\u5584\u3092\u691C\u8A0E", "\u73FE\u72B6\u901A\u308A", "(\u7A7A)"];
   function renderLoops(root, rows, meta, params, update) {
     const m = params.get("m") ?? "";
+    const q = params.get("q") ?? "";
     const refl = params.get("r") ?? "";
     const dir = params.get("d") ?? "";
     const verdict = params.get("v") ?? "";
@@ -730,7 +735,7 @@
     }
     const scoped = applyFilter(
       rows.filter((r) => r.sheetYear === meta.sheetYear),
-      { ministry: m }
+      { ministry: m, q }
     );
     const cells = crosstab(scoped, ORDER);
     const list = sortRows(
@@ -758,6 +763,7 @@
     const controls = h(
       "div",
       { class: "controls" },
+      searchInput(q, (v) => set("q", v)),
       select("m", ministryOptions(rows, meta), m, (v) => set("m", v)),
       select(
         "v",
@@ -826,6 +832,7 @@
   // src/views/outcomes.ts
   function renderOutcomes(root, rows, meta, params, update) {
     const m = params.get("m") ?? "";
+    const q = params.get("q") ?? "";
     const tab = params.get("tab") || "short";
     const shown = Number(params.get("n") ?? PAGE) || PAGE;
     const set = (k, v) => {
@@ -835,7 +842,7 @@
       p.delete("n");
       update(p);
     };
-    const scoped = applyFilter(rows, { ministry: m });
+    const scoped = applyFilter(rows, { ministry: m, q });
     const rated = withRates(scoped);
     const bins = histogram(rated);
     const totalRates = bins.reduce((a, b) => a + b.count, 0);
@@ -878,7 +885,7 @@
     );
     root.replaceChildren(
       h("h2", {}, "\u6210\u679C\u6307\u6A19\u306E\u9054\u6210\u72B6\u6CC1", h("small", { class: "muted" }, ` FY${meta.actualYear} \u306E\u5B9A\u91CF\u7684\u30A2\u30A6\u30C8\u30AB\u30E0\u9054\u6210\u7387`)),
-      h("div", { class: "controls" }, select("m", ministryOptions(rows, meta), m, (v) => set("m", v))),
+      h("div", { class: "controls" }, searchInput(q, (v) => set("q", v)), select("m", ministryOptions(rows, meta), m, (v) => set("m", v))),
       h("p", { class: "muted" }, `\u9054\u6210\u7387\u3092\u3082\u3064\u4E8B\u696D ${rated.length.toLocaleString("ja-JP")} / ${scoped.length.toLocaleString("ja-JP")}\u3001\u6307\u6A19 ${totalRates.toLocaleString("ja-JP")} \u4EF6`),
       h("div", { class: "histwrap" }, raw(histogramSvg(bins))),
       tabBar,
@@ -924,7 +931,7 @@
       const entry = (location.hash === "" || location.hash === "#") && document.getElementById("entry") !== null;
       document.body.classList.toggle("has-view", !entry);
       if (entry) {
-        for (const a of document.querySelectorAll("#nav a")) a.classList.remove("on");
+        for (const a of document.querySelectorAll("#nav a")) a.classList.toggle("on", a.getAttribute("href") === "#");
         root.replaceChildren();
         return;
       }

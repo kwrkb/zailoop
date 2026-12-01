@@ -26,7 +26,7 @@ function main() {
     const entry = (location.hash === "" || location.hash === "#") && document.getElementById("entry") !== null;
     document.body.classList.toggle("has-view", !entry);
     if (entry) {
-      for (const a of document.querySelectorAll<HTMLAnchorElement>("#nav a")) a.classList.remove("on");
+      for (const a of document.querySelectorAll<HTMLAnchorElement>("#nav a")) a.classList.toggle("on", a.getAttribute("href") === "#");
       root.replaceChildren();
       return;
     }

@@ -4,12 +4,13 @@ import { applyFilter, parseSort, sortRows } from "../filter.ts";
 import { ratePct } from "../format.ts";
 import { histogram, withRates } from "../stats.ts";
 import { histogramSvg } from "../svg.ts";
-import { PAGE, initialCell, ministryOptions, nameCell, paged, scroll, select, summaryLine } from "./common.ts";
+import { PAGE, initialCell, ministryOptions, nameCell, paged, scroll, searchInput, select, summaryLine } from "./common.ts";
 
 type Tab = "short" | "over" | "none";
 
 export function renderOutcomes(root: HTMLElement, rows: Row[], meta: Meta, params: URLSearchParams, update: (p: URLSearchParams) => void) {
   const m = params.get("m") ?? "";
+  const q = params.get("q") ?? "";
   const tab = (params.get("tab") as Tab) || "short";
   const shown = Number(params.get("n") ?? PAGE) || PAGE;
   const set = (k: string, v: string) => {
@@ -20,7 +21,7 @@ export function renderOutcomes(root: HTMLElement, rows: Row[], meta: Meta, param
     update(p);
   };
 
-  const scoped = applyFilter(rows, { ministry: m });
+  const scoped = applyFilter(rows, { ministry: m, q });
   const rated = withRates(scoped);
   const bins = histogram(rated);
   const totalRates = bins.reduce((a, b) => a + b.count, 0);
@@ -67,7 +68,7 @@ export function renderOutcomes(root: HTMLElement, rows: Row[], meta: Meta, param
 
   root.replaceChildren(
     h("h2", {}, "成果指標の達成状況", h("small", { class: "muted" }, ` FY${meta.actualYear} の定量的アウトカム達成率`)),
-    h("div", { class: "controls" }, select("m", ministryOptions(rows, meta), m, (v) => set("m", v))),
+    h("div", { class: "controls" }, searchInput(q, (v) => set("q", v)), select("m", ministryOptions(rows, meta), m, (v) => set("m", v))),
     h("p", { class: "muted" }, `達成率をもつ事業 ${rated.length.toLocaleString("ja-JP")} / ${scoped.length.toLocaleString("ja-JP")}、指標 ${totalRates.toLocaleString("ja-JP")} 件`),
     h("div", { class: "histwrap" }, raw(histogramSvg(bins))),
     tabBar,

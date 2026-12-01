@@ -28,10 +28,30 @@ export function scroll(tag: string, attrs: Record<string, string>, ...children: 
   return h("div", {}, h("p", { class: "scroll-hint" }, "表は横にスクロールできます →"), h("div", { class: "tablewrap" }, h(tag, attrs, ...children)));
 }
 
-/** 見出しセル。用語があれば説明を title に入れ、点線の下線で示す（詳しくは terms.html）。 */
+/** 見出しセル。用語があれば terms.html の該当箇所へのリンクにし、説明を title にも入れる。
+ * タッチ端末では title が見えないので、押せば用語ページで読めるようにする（詳細ページと同じ。LESSONS 2026-09-23）。 */
 export function th(label: string, meta: Meta, term = "", cls = ""): HTMLElement {
   const t = term ? meta.terms.find((x) => x.name === term) : undefined;
-  return h("th", cls ? { class: cls } : {}, t ? h("abbr", { title: t.desc }, label) : label);
+  return h("th", cls ? { class: cls } : {}, t ? h("a", { class: "term", href: `terms.html#${t.id}`, title: t.desc }, label) : label);
+}
+
+/** 事業名・予算事業ID の検索欄（URL の q）。一覧と横断ビューで共通。
+ * IME の変換中に描き直すと欄が作り直されて変換が切れるので、確定（compositionend）まで待つ。
+ * 確定の後にも input が来るブラウザがあり、そのときは欄がもう作り直されているので何もしない */
+export function searchInput(q: string, onSearch: (v: string) => void): HTMLElement {
+  const search = (el: HTMLInputElement) => {
+    if (el.isConnected && el.value !== q) onSearch(el.value);
+  };
+  return h("input", {
+    type: "search",
+    placeholder: "事業名 または 予算事業ID",
+    "aria-label": "事業名 または 予算事業ID で絞り込む",
+    value: q,
+    oninput: (e) => {
+      if (!(e as InputEvent).isComposing) search(e.target as HTMLInputElement);
+    },
+    oncompositionend: (e) => search(e.target as HTMLInputElement),
+  });
 }
 
 /** 金額列の見出し。 */

@@ -39,9 +39,16 @@ func TestBuild(t *testing.T) {
 	}
 	detail, _ := os.ReadFile(filepath.Join(out, "p", "884.html"))
 	for _, want := range []string{"法教育の推進", "40,217,000 円", "縮減", "36,000,000 円", "24,844,000 円", "3,524,000 円", "2026-09-22", `href="../index.html#list"`, `href="../assets/style.css"`,
-		"要点", `<ol class="flow">`, `href="#s6"`, `id="s6"`, "お金の内訳", "歳出予算現額", "兆候", "反映状況「縮減」", `href="../terms.html#current"`} {
+		"要点", `<ol class="flow">`, `href="#s6"`, `id="s6"`, "お金の内訳", "歳出予算現額", "兆候", "反映状況「縮減」", `href="../terms.html#current"`,
+		`<a class="brand" href="../index.html">zailoop</a>`} {
 		if !strings.Contains(string(detail), want) {
 			t.Errorf("p/884.html missing %q", want)
+		}
+	}
+	for _, f := range []string{"list.html", "terms.html"} { // 上部のブランド表記からトップへ戻れる
+		b, _ := os.ReadFile(filepath.Join(out, f))
+		if !strings.Contains(string(b), `<a class="brand" href="index.html">zailoop</a>`) {
+			t.Errorf("%s: brand should link to index.html", f)
 		}
 	}
 	for _, f := range []string{"p/884.html", "index.html", "list.html", "terms.html"} {

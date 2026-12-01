@@ -29,7 +29,7 @@ td.name .spark { width: 48px; height: 10px; display: inline-block; vertical-alig
 /* 詳細列を出すと PC 幅でも表が本文より広くなるので横スクロールは残す。その分、枠に高さの上限を付けて枠の中で見出しを固定する */
 .tablewrap { overflow: auto; max-height: 85vh; }
 table.rows td.refl { min-width: 5.5em; } table.rows td.loop { min-width: 7.5em; } table.rows td.badges { min-width: 8em; } table.rows td.verdict { white-space: nowrap; }
-table.rows th abbr { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+table.rows th a.term { font-weight: inherit; }
 .controls .toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 0.9rem; color: var(--muted); }
 table.rows td.rate { min-width: 110px; } table.rows td.rate .bar { width: 100%; height: 8px; } table.rows td.rate span { font-size: 0.85rem; color: var(--muted); }
 table.rows td.badges .badge { margin: 1px 4px 1px 0; font-size: 0.78rem; white-space: nowrap; }
