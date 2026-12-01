@@ -4,7 +4,7 @@ import { applyFilter, parseSort, sortRows } from "../filter.ts";
 import { yenFull } from "../format.ts";
 import { countSignals } from "../stats.ts";
 import { visibleColumns } from "../columns.ts";
-import { PAGE, amountCell, amountHead, badges, detailToggle, loopCell, ministryOptions, nameCell, paged, scroll, select, sortOptions, summaryLineWithStale, th } from "./common.ts";
+import { PAGE, amountCell, amountHead, badges, detailToggle, loopCell, ministryOptions, nameCell, paged, scroll, searchInput, select, sortOptions, summaryLineWithStale, th } from "./common.ts";
 
 /** 閾値の説明文。判定は Go 側（zailoop build）で済んでいるので、ここでは表示するだけ。 */
 function thresholdText(code: string, meta: Meta): string {
@@ -31,6 +31,7 @@ export function renderGaps(root: HTMLElement, rows: Row[], meta: Meta, params: U
   const selected = (params.get("sig") ?? "").split(",").filter(Boolean);
   const mode = params.get("mode") === "and" ? "and" : "or";
   const m = params.get("m") ?? "";
+  const q = params.get("q") ?? "";
   const sort = parseSort(params.get("sort"), "signals", "desc");
   const shown = Number(params.get("n") ?? PAGE) || PAGE;
   const showAll = params.get("cols") === "all";
@@ -44,7 +45,7 @@ export function renderGaps(root: HTMLElement, rows: Row[], meta: Meta, params: U
     update(p);
   };
 
-  const scoped = applyFilter(rows, { ministry: m });
+  const scoped = applyFilter(rows, { ministry: m, q });
   const counts = countSignals(scoped, meta.signals.map((s) => s.code));
   const active = selected.length ? selected : meta.signals.map((s) => s.code);
   const filtered = sortRows(applyFilter(scoped, { signals: active, mode }), sort.key, sort.dir);
@@ -74,6 +75,7 @@ export function renderGaps(root: HTMLElement, rows: Row[], meta: Meta, params: U
   const controls = h(
     "div",
     { class: "controls" },
+    searchInput(q, (v) => set("q", v)),
     select("m", ministryOptions(rows, meta), m, (v) => set("m", v)),
     select(
       "mode",

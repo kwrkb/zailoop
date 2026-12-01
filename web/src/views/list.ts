@@ -3,7 +3,7 @@ import { h } from "../dom.ts";
 import { applyFilter, parseSort, sortRows } from "../filter.ts";
 import { visibleColumns } from "../columns.ts";
 import { renderOverview } from "./overview.ts";
-import { PAGE, amountCell, amountHead, badges, detailToggle, loopCell, ministryOptions, nameCell, paged, select, sortOptions, scroll, summaryLineWithStale, th } from "./common.ts";
+import { PAGE, amountCell, amountHead, badges, detailToggle, loopCell, ministryOptions, nameCell, paged, searchInput, select, sortOptions, scroll, summaryLineWithStale, th } from "./common.ts";
 
 export function renderList(root: HTMLElement, rows: Row[], meta: Meta, params: URLSearchParams, update: (p: URLSearchParams) => void) {
   const q = params.get("q") ?? "";
@@ -22,26 +22,12 @@ export function renderList(root: HTMLElement, rows: Row[], meta: Meta, params: U
     update(p);
   };
 
-  const search = (el: HTMLInputElement) => {
-    if (el.isConnected && el.value !== q) set("q", el.value);
-  };
-
   const filtered = sortRows(applyFilter(rows, { q, ministry: m, category: c }), sort.key, sort.dir);
 
   const controls = h(
     "div",
     { class: "controls" },
-    h("input", {
-      type: "search",
-      placeholder: "事業名 または 予算事業ID",
-      value: q,
-      // IME の変換中に描き直すと欄が作り直されて変換が切れるので、確定（compositionend）まで待つ。
-      // 確定の後にも input が来るブラウザがあり、そのときは欄がもう作り直されているので何もしない
-      oninput: (e) => {
-        if (!(e as InputEvent).isComposing) search(e.target as HTMLInputElement);
-      },
-      oncompositionend: (e) => search(e.target as HTMLInputElement),
-    }),
+    searchInput(q, (v) => set("q", v)),
     select("m", ministryOptions(rows, meta), m, (v) => set("m", v)),
     select("c", [{ value: "", label: "事業区分: すべて" }, ...meta.categories.map((x) => ({ value: x, label: x }))], c, (v) => set("c", v)),
     select("sort", sortOptions(), `${sort.key}:${sort.dir}`, (v) => set("sort", v)),
@@ -70,7 +56,7 @@ export function renderList(root: HTMLElement, rows: Row[], meta: Meta, params: U
 
   root.replaceChildren(
     renderOverview(rows, meta, params, update),
-    h("h2", {}, "一覧", h("small", { class: "muted" }, ` FY${meta.actualYear} を軸にした金額。見出しの点線は用語の説明`)),
+    h("h2", {}, "一覧", h("small", { class: "muted" }, ` FY${meta.actualYear} を軸にした金額。見出しの点線は用語の説明へのリンク`)),
     controls,
     summaryLineWithStale(filtered.length, rows.length, filtered, meta),
     scroll(

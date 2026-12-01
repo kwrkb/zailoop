@@ -90,6 +90,7 @@ func TestIndexRendersEntry(t *testing.T) {
 		`<section id="entry"`, `href="p/1.html"`, "方針は「終了予定」", "2025年度のシートで「縮減・廃止・終了予定」とし、FY2026 の当初予算が増えた事業（増えた額の順）",
 		"当初予算が <b>4.2 倍</b>", "2025年度シートに書かれた要求時の増減理由</span>単価増に伴う増額", `<em class="none">記載なし</em>`, `<a href="#loops?v=3">反映要確認の 4 事業をすべて見る →</a>`,
 		"不正や無駄の判定ではありません", "データベース <small>全 4 事業を検索・絞り込み</small>",
+		`<nav id="nav"><a href="#">トップ</a> <a href="#list">一覧</a>`,
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("index missing %q", want)
@@ -109,7 +110,7 @@ func TestIndexWithoutEntry(t *testing.T) {
 	if err := writeIndex(&buf, b.payload(2024, 2023, lifecycle.DefaultThresholds(), "now"), b.entry()); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(buf.String(), `id="entry"`) || !strings.Contains(buf.String(), "データベース") {
+	if strings.Contains(buf.String(), `id="entry"`) || !strings.Contains(buf.String(), "データベース") || strings.Contains(buf.String(), `<a href="#">トップ</a>`) {
 		t.Errorf("unexpected index:\n%s", buf.String())
 	}
 }

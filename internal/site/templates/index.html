@@ -35,7 +35,7 @@
   <h2 class="db-h">データベース <small>全 {{.Entry.Total}} 事業を検索・絞り込み</small></h2>
   <form class="bigsearch" action="list.html" role="search"><input type="search" name="q" placeholder="事業名・予算事業ID で探す" aria-label="事業を探す"></form>
 </section>
-<nav id="nav"><a href="#list">一覧</a> <a href="#gaps">ループの断絶</a> <a href="#outcomes">成果指標</a> <a href="#loops">ループ検証</a> <a href="list.html">JS なし一覧</a> <a href="terms.html">用語</a></nav>
+<nav id="nav">{{with .Entry}}{{if .Picks}}<a href="#">トップ</a> {{end}}{{end}}<a href="#list">一覧</a> <a href="#gaps">ループの断絶</a> <a href="#outcomes">成果指標</a> <a href="#loops">ループ検証</a> <a href="list.html">JS なし一覧</a> <a href="terms.html">用語</a></nav>
 <p class="axis">{{.Meta.SheetYear}}年度シート {{.Meta.Count}} 事業 ／ 軸: FY{{.Meta.ActualYear}} 執行実績</p>
 <noscript><p>JavaScript が無効です。事業一覧は <a href="list.html">list.html</a> を参照してください。</p></noscript>
 <main id="app"></main>
