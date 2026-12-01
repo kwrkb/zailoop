@@ -95,9 +95,9 @@
     <tbody>
     {{range .YearBars}}
       <tr><th>{{.Year}}</th>
-        <td><svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect x="0" y="1" height="8" width="{{pct .Initial.Width}}"></rect></svg><span>{{.Initial.Text}}</span></td>
-        <td><svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect x="0" y="1" height="8" width="{{pct .Current.Width}}"></rect></svg><span>{{.Current.Text}}</span></td>
-        <td><svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect x="0" y="1" height="8" width="{{pct .Executed.Width}}"></rect></svg><span>{{.Executed.Text}}</span></td>
+        <td>{{template "barcell" .Initial}}</td>
+        <td>{{template "barcell" .Current}}</td>
+        <td>{{template "barcell" .Executed}}</td>
       </tr>
     {{end}}
     </tbody>
@@ -110,19 +110,21 @@
   <h2>年度をまたぐ推移 <small>シート: {{range $i, $y := .TL.SheetYears}}{{if $i}}, {{end}}{{$y}}{{end}}年度。重なる年度は新しいシートの値</small></h2>
   {{if gt (len .TL.Names) 1}}<p class="muted">事業名の変遷: {{range $i, $n := .TL.Names}}{{if $i}} → {{end}}{{$n.SheetYear}}年度〜「{{$n.Name}}」{{end}}</p>{{end}}
   <table class="timeline">
-    <thead><tr><th>FY</th><th class="num">① 要求</th><th class="num">② 当初</th><th class="num">② 現額</th><th class="num">③ 執行</th><th>③ 執行率</th><th class="num">④ 不用相当</th><th>出典</th></tr></thead>
-    <tbody>{{range .TL.Years}}
-      <tr><th>{{.FY}}</th><td class="num">{{yen .Request}}</td><td class="num">{{yen .Initial}}</td><td class="num">{{yen .Current}}</td><td class="num">{{execText .}}</td><td>{{if isOK .ExecState}}{{ratio .ExecRate}}{{else}}—{{end}}</td><td class="num">{{unusedText .}}</td><td class="muted">{{.Source}}年度シート{{.RevisedText}}</td></tr>
+    <thead><tr><th>FY</th><th class="num">① 要求</th><th>② 当初</th><th>② 現額</th><th>③ 執行</th><th>③ 執行率</th><th class="num">④ 不用相当</th><th>出典</th></tr></thead>
+    <tbody>{{range .TLRows}}
+      <tr><th>{{.Y.FY}}</th><td class="num">{{amt .Y.Request}}</td><td class="bar">{{template "barcell" .Initial}}</td><td class="bar">{{template "barcell" .Current}}</td><td class="bar">{{template "barcell" .Executed}}</td><td>{{if isOK .Y.ExecState}}{{ratio .Y.ExecRate}}{{else}}—{{end}}</td><td class="num">{{if isOK .Y.UnusedState}}{{amt .Y.Unused}}{{else}}{{unusedText .Y}}{{end}}</td><td class="muted">{{.Y.Source}}年度シート{{.Y.RevisedText}}</td></tr>
     {{end}}</tbody>
   </table>
   <h3>ループ検証 <small class="muted">シートの評価・反映 → 翌年の成立・執行</small></h3>
   <p class="muted">{{loopReflectedNote}}</p>
   {{range .TL.Loops}}
   <div class="loop {{verdictClass .Verdict}}">
-    <p><strong>{{.SheetYear}}年度シート</strong> 所見「{{or .TeamOpinion "—"}}」 反映「{{or .Reflection "—"}}」{{if .ReflectedGeneral.Valid}} 反映額（一般会計） {{yen .ReflectedGeneral}}（{{reflectedSign .SheetYear}}）{{end}}</p>
-    <p>FY{{.SheetYear}} 当初 {{yen .Initial}} → FY{{inc .SheetYear}} 要求 {{yen .NextRequest}}
-    {{if .Closed}}→ FY{{inc .SheetYear}} 当初 <strong>{{yen .NextInitial}}</strong>（{{inc .SheetYear}}年度シート）。FY{{.SheetYear}} 執行 {{yen .Executed}}（{{ratio .ExecRate}}）
-    <span class="verdict">判定: {{verdict .Verdict}}</span>{{else}}<span class="muted">→ 翌年のシートがないため未検証</span>{{end}}</p>
+    <p class="loop-h"><strong>{{.SheetYear}}年度シート</strong> 反映「{{or .Reflection "—"}}」{{if .Closed}}<span class="verdict">判定: {{verdict .Verdict}}</span>{{end}}</p>
+    {{if .Closed}}<p class="loop-main">FY{{.SheetYear}} 当初 <strong>{{yenShort .Initial}}</strong> → FY{{inc .SheetYear}} 当初 <strong>{{yenShort .NextInitial}}</strong>{{with loopDelta .}}（{{.}}）{{end}}</p>
+    <p class="loop-full">{{yen .Initial}} → {{yen .NextInitial}}（FY{{inc .SheetYear}} 当初は {{inc .SheetYear}}年度シート）</p>
+    {{else}}<p class="loop-main">FY{{.SheetYear}} 当初 <strong>{{yenShort .Initial}}</strong> <span class="muted">→ 翌年のシートがないため未検証</span></p>
+    <p class="loop-full">{{yen .Initial}}</p>{{end}}
+    <p class="loop-sub">所見「{{or .TeamOpinion "—"}}」 ／ FY{{inc .SheetYear}} 概算要求 {{amtp .NextRequest}}{{if .Closed}} ／ FY{{.SheetYear}} 執行 {{amtp .Executed}}（{{ratio .ExecRate}}）{{end}}{{if .ReflectedGeneral.Valid}} ／ 反映額（一般会計） {{amtp .ReflectedGeneral}}（{{reflectedSign .SheetYear}}）{{end}}</p>
     <p class="reason">FY{{inc .SheetYear}} 要求の主な増減理由（{{.SheetYear}}年度シート）: {{or .ChangeReason "記載なし"}}</p>
     {{if isAttn .Verdict}}<p class="note">{{contradictionNote .Reflection}}</p>{{end}}
   </div>
@@ -244,3 +246,4 @@
         <td class="rate">{{if .Rate}}<svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect x="0" y="1" height="8" width="{{pct (ratePct .Rate)}}"></rect></svg>{{end}}<span>{{or .Rate "—"}}</span></td></tr>
     {{end}}</tbody>
   </table>{{end}}
+{{- define "barcell"}}<svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect x="0" y="1" height="8" width="{{pct .Width}}"></rect></svg><span>{{.HTML}}</span>{{end -}}

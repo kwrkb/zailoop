@@ -20,6 +20,9 @@ var assetFS embed.FS
 
 var funcs = template.FuncMap{
 	"yen":       render.Yen,
+	"amt":       amtHTML,
+	"amtp":      amtInline,
+	"loopDelta": loopDelta,
 	"ratio":     render.Ratio,
 	"term":      render.TermLabel,
 	"carryNote": render.CarriedOutNote,
@@ -101,7 +104,8 @@ type detailData struct {
 	Flow        []flowStep
 	WfIn, WfOut []wfRow
 	WfNote      string
-	YearBars    []yearBar
+	YearBars    []yearBar // 単年度の生成のときだけ（複数年度は TLRows に統合）
+	TLRows      []tlRow   // 複数年度の「年度をまたぐ推移」
 	Badges      []badge
 	Related     []relatedGroup
 	Parents     []relatedLink // AllZero の事業だけ。金額欄の注記に使う
@@ -113,9 +117,95 @@ type detailData struct {
 
 type yearBar struct {
 	Year     int
-	Initial  Bar
-	Current  Bar
-	Executed Bar
+	Initial  amountCell
+	Current  amountCell
+	Executed amountCell
+}
+
+// tlRow は「年度をまたぐ推移」の 1 行。当初・現額・執行は全年度で同じ尺度の横棒を持つ。
+type tlRow struct {
+	Y                          lifecycle.YearRow
+	Initial, Current, Executed amountCell
+}
+
+// amountCell は推移表の金額セル。横棒と、短い表記＋全桁の 2 行目。
+// 全桁は title ではなく本文に出す（タッチ端末でも読めるように）。
+type amountCell struct {
+	Bar
+	HTML template.HTML
+}
+
+// amountCells は Bars と同じ尺度で横棒を求め、表示を短い表記＋全桁にする。値がなければ Note（なければ —）。
+func amountCells(in []BarInput) []amountCell {
+	bars := Bars(in, render.Yen)
+	out := make([]amountCell, len(in))
+	for i, b := range bars {
+		out[i].Bar = b
+		if in[i].Value.Valid {
+			out[i].HTML = amtHTML(in[i].Value)
+		} else {
+			out[i].HTML = template.HTML(template.HTMLEscapeString(b.Text))
+		}
+	}
+	return out
+}
+
+// amtHTML は金額を短い表記にし、全桁を小さな 2 行目に添える（表のセル用）。短い表記と全桁が同じなら 1 行。
+func amtHTML(y rs.Yen) template.HTML {
+	short, full := render.YenShort(y), render.Yen(y)
+	if !y.Valid || short == full {
+		return template.HTML(template.HTMLEscapeString(short))
+	}
+	return template.HTML(template.HTMLEscapeString(short) + `<small class="full">` + template.HTMLEscapeString(full) + `</small>`)
+}
+
+// amtInline は文中の金額。短い表記のあとに全桁を小さく括弧で添える。
+func amtInline(y rs.Yen) template.HTML {
+	short, full := render.YenShort(y), render.Yen(y)
+	if !y.Valid || short == full {
+		return template.HTML(template.HTMLEscapeString(short))
+	}
+	return template.HTML(template.HTMLEscapeString(short) + `<small class="full">（` + template.HTMLEscapeString(full) + `）</small>`)
+}
+
+// loopDelta はループ検証が比べる FY S 当初 → FY S+1 当初 の増減（額と率）。比べられなければ空。
+func loopDelta(lp lifecycle.Loop) string {
+	if !lp.Closed || !lp.Initial.Valid || !lp.NextInitial.Valid {
+		return ""
+	}
+	d := lp.NextInitial.Value - lp.Initial.Value
+	if d == 0 {
+		return "増減なし"
+	}
+	s := "+" + render.YenShortValue(d)
+	if d < 0 {
+		s = "−" + render.YenShortValue(-d)
+	}
+	if c, ok := change(lp.Initial, lp.NextInitial); ok {
+		s += "、" + c
+	}
+	return s
+}
+
+// timelineRows は「年度をまたぐ推移」の行を作る。執行が確定していない年度の執行は横棒を描かず「未確定」。
+func timelineRows(tl *lifecycle.Timeline) []tlRow {
+	var in []BarInput
+	for _, y := range tl.Years {
+		ex := BarInput{Value: y.Executed}
+		if y.ExecState != lifecycle.StateOK && y.ExecState != lifecycle.StateNotComputable {
+			ex = BarInput{Note: "未確定"}
+		}
+		in = append(in, BarInput{Value: y.Initial}, BarInput{Value: y.Current}, ex)
+	}
+	cells := amountCells(in)
+	rows := make([]tlRow, len(tl.Years))
+	for i, y := range tl.Years {
+		rows[i] = tlRow{Y: y, Initial: cells[i*3], Current: cells[i*3+1], Executed: cells[i*3+2]}
+		if y.ExecState == lifecycle.StateNotComputable {
+			rows[i].Executed.HTML += "（算出対象外）"
+		}
+	}
+	return rows
 }
 
 // relatedLink は関連事業 1 件。Href はページがある事業だけ埋める。
@@ -167,7 +257,10 @@ func relatedLinkOf(r rs.Related, known map[string]bool, root string) relatedLink
 func writeDetail(w io.Writer, tl *lifecycle.Timeline, sm lifecycle.Summary, th lifecycle.Thresholds, known map[string]bool, generated string) error {
 	lc := tl.Latest
 	var ybars []yearBar
-	if len(lc.Years) > 0 {
+	var tlRows []tlRow
+	if len(tl.SheetYears) > 1 {
+		tlRows = timelineRows(tl)
+	} else if len(lc.Years) > 0 {
 		var in []BarInput
 		for _, y := range lc.Years {
 			ex := BarInput{Value: y.Executed}
@@ -176,7 +269,7 @@ func writeDetail(w io.Writer, tl *lifecycle.Timeline, sm lifecycle.Summary, th l
 			}
 			in = append(in, BarInput{Value: y.Initial}, BarInput{Value: y.Current}, ex)
 		}
-		bars := Bars(in, render.Yen)
+		bars := amountCells(in)
 		for i, y := range lc.Years {
 			ybars = append(ybars, yearBar{Year: y.Year, Initial: bars[i*3], Current: bars[i*3+1], Executed: bars[i*3+2]})
 		}
@@ -196,7 +289,7 @@ func writeDetail(w io.Writer, tl *lifecycle.Timeline, sm lifecycle.Summary, th l
 	return templates.ExecuteTemplate(w, "detail.html", detailData{
 		LC: lc, TL: tl, Multi: len(tl.SheetYears) > 1, Summary: sm,
 		Digest: digest(tl), Flow: flowSteps(lc, sm), WfIn: wfIn, WfOut: wfOut, WfNote: wfNote,
-		YearBars: ybars, Badges: signalBadges(tl, sm.Signals, th),
+		YearBars: ybars, TLRows: tlRows, Badges: signalBadges(tl, sm.Signals, th),
 		Related: relatedGroups(lc.Related, known, root), Parents: parents, PastParents: past,
 		About:     aboutSection(lc),
 		Generated: generated, Root: root,
