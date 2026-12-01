@@ -41,7 +41,10 @@ type Summary struct {
 	LoopVerdict    LoopVerdict // 前年シートの反映 → 当年当初の整合
 	// PrevChangeReason は前年シートに書かれた、当年度の概算要求の主な増減理由
 	PrevChangeReason string
-	Renamed          bool // 事業名が年度間で変わった
+	// PastLoops は PrevLoop より前の閉じたループ（シート年度の昇順）。横断ビューで過去の年度の組を切り替えて見るためで、
+	// 兆候（Signals）や LoopVerdict には入れない（一覧・入口の数字は最新のループだけで数える）。
+	PastLoops []Loop
+	Renamed   bool // 事業名が年度間で変わった
 }
 
 // Summarize は Lifecycle から一覧用サマリを作る。

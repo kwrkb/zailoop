@@ -14,35 +14,51 @@ import (
 
 // Row は一覧 JSON の 1 事業分。キーは短く、無効な値は省略する。
 type Row struct {
-	ID         string    `json:"id"`
-	Name       string    `json:"n"`
-	Ministry   int       `json:"m"`            // Meta.Ministries の添字
-	Category   int       `json:"c"`            // Meta.Categories の添字
-	Reflection int       `json:"rf"`           // Meta.Reflections の添字（-1 なし）
-	Request    *int64    `json:"rq,omitempty"` // ① 概算要求
-	Initial    *int64    `json:"in,omitempty"` // ② 当初
-	Supp       *int64    `json:"sp,omitempty"` // ② 補正（0 以外のときだけ）
-	Current    *int64    `json:"cu,omitempty"` // ② 現額
-	Executed   *int64    `json:"ex,omitempty"` // ③ 執行
-	ExecRate   *float64  `json:"er,omitempty"` // ③ 執行率
-	ExecState  string    `json:"xs,omitempty"` // ③ 状態（OK 以外）
-	CarriedOut *int64    `json:"co,omitempty"` // ④ 翌年度繰越
-	Unused     *int64    `json:"un,omitempty"` // ④ 不用相当額
-	UnusedDiff *int64    `json:"ud,omitempty"` // ④ 負の差額
-	UnusedSt   string    `json:"us,omitempty"` // ④ 状態（OK 以外）
-	Reflected  *int64    `json:"ra,omitempty"` // ⑥ 反映額（シートの原値の和。符号の向きはシート年度による）
-	ReflChange *int64    `json:"rd,omitempty"` // ⑥ 反映額を「減額を負」に揃えた値（符号の書き方が未確認の年度は省略）
-	NextInit   *int64    `json:"ni,omitempty"` // FY N+1 当初
-	NextReq    *int64    `json:"nr,omitempty"` // ⑥ FY N+2 要求
-	ByYear     []*int64  `json:"yr"`           // Meta.Years と同順の当初予算
-	Outcomes   int       `json:"oc,omitempty"` // アウトカム指標数
-	Rates      []float64 `json:"or,omitempty"` // 達成率（%）
-	Signals    uint16    `json:"sg,omitempty"` // Signal ビット
-	PrevRefl   int       `json:"pr,omitempty"` // 前年シートの反映状況（Meta.Reflections の添字 + 1。0 はなし）
-	PrevInit   *int64    `json:"pi,omitempty"` // 前年シートの FY S 当初（当年当初との比較基準）
-	Verdict    int       `json:"lv,omitempty"` // LoopVerdict（0 不明 1 対象外 2 整合 3 反映要確認）
-	Renamed    bool      `json:"rn,omitempty"` // 事業名が年度間で変わった
-	SheetYear  int       `json:"sy,omitempty"` // この行の最新シートの事業年度（Meta.SheetYear と違うときだけ）。実績は sy−1 年度
+	ID         string     `json:"id"`
+	Name       string     `json:"n"`
+	Ministry   int        `json:"m"`            // Meta.Ministries の添字
+	Category   int        `json:"c"`            // Meta.Categories の添字
+	Reflection int        `json:"rf"`           // Meta.Reflections の添字（-1 なし）
+	Request    *int64     `json:"rq,omitempty"` // ① 概算要求
+	Initial    *int64     `json:"in,omitempty"` // ② 当初
+	Supp       *int64     `json:"sp,omitempty"` // ② 補正（0 以外のときだけ）
+	Current    *int64     `json:"cu,omitempty"` // ② 現額
+	Executed   *int64     `json:"ex,omitempty"` // ③ 執行
+	ExecRate   *float64   `json:"er,omitempty"` // ③ 執行率
+	ExecState  string     `json:"xs,omitempty"` // ③ 状態（OK 以外）
+	CarriedOut *int64     `json:"co,omitempty"` // ④ 翌年度繰越
+	Unused     *int64     `json:"un,omitempty"` // ④ 不用相当額
+	UnusedDiff *int64     `json:"ud,omitempty"` // ④ 負の差額
+	UnusedSt   string     `json:"us,omitempty"` // ④ 状態（OK 以外）
+	Reflected  *int64     `json:"ra,omitempty"` // ⑥ 反映額（シートの原値の和。符号の向きはシート年度による）
+	ReflChange *int64     `json:"rd,omitempty"` // ⑥ 反映額を「減額を負」に揃えた値（符号の書き方が未確認の年度は省略）
+	NextInit   *int64     `json:"ni,omitempty"` // FY N+1 当初
+	NextReq    *int64     `json:"nr,omitempty"` // ⑥ FY N+2 要求
+	ByYear     []*int64   `json:"yr"`           // Meta.Years と同順の当初予算
+	Outcomes   int        `json:"oc,omitempty"` // アウトカム指標数
+	Rates      []float64  `json:"or,omitempty"` // 達成率（%）
+	Signals    uint16     `json:"sg,omitempty"` // Signal ビット
+	PrevRefl   int        `json:"pr,omitempty"` // 前年シートの反映状況（Meta.Reflections の添字 + 1。0 はなし）
+	PrevInit   *int64     `json:"pi,omitempty"` // 前年シートの FY S 当初（当年当初との比較基準）
+	Verdict    int        `json:"lv,omitempty"` // LoopVerdict（0 不明 1 対象外 2 整合 3 反映要確認）
+	PastLoops  []PastLoop `json:"pl,omitempty"` // PrevLoop より前の閉じたループ（#loops で年度の組を切り替えて見る）
+	Renamed    bool       `json:"rn,omitempty"` // 事業名が年度間で変わった
+	SheetYear  int        `json:"sy,omitempty"` // この行の最新シートの事業年度（Meta.SheetYear と違うときだけ）。実績は sy−1 年度
+}
+
+// PastLoop は過去の閉じたループ 1 つ。JSON では [シート年度, 反映状況, FY S 当初, FY S+1 当初, 判定] の配列にする
+// （4,800 事業ほどに付くので、キー名を繰り返さない）。反映状況は Meta.Reflections の添字 + 1（0 はなし）、
+// 当初は無効なら null、判定は LoopVerdict。判定は lifecycle のものをそのまま入れ、ここでは判定しない。
+type PastLoop struct {
+	Sheet       int
+	Reflection  int
+	Initial     *int64
+	NextInitial *int64
+	Verdict     int
+}
+
+func (p PastLoop) MarshalJSON() ([]byte, error) {
+	return json.Marshal([]any{p.Sheet, p.Reflection, p.Initial, p.NextInitial, p.Verdict})
 }
 
 // SignalMeta は Signal の説明と件数。
@@ -132,6 +148,13 @@ func (b *indexBuilder) add(sm lifecycle.Summary) {
 	}
 	r.PrevInit = yenPtr(sm.PrevInitial)
 	r.Verdict = int(sm.LoopVerdict)
+	for _, lp := range sm.PastLoops {
+		pl := PastLoop{Sheet: lp.SheetYear, Initial: yenPtr(lp.Initial), NextInitial: yenPtr(lp.NextInitial), Verdict: int(lp.Verdict)}
+		if lp.Reflection != "" {
+			pl.Reflection = b.reflections.get(lp.Reflection) + 1
+		}
+		r.PastLoops = append(r.PastLoops, pl)
+	}
 	r.Renamed = sm.Renamed
 	if sm.SheetYear != 0 && sm.SheetYear != b.sheetYear {
 		r.SheetYear = sm.SheetYear

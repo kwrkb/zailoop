@@ -1,4 +1,4 @@
-import type { Row } from "./data.ts";
+import type { LoopRec, Row } from "./data.ts";
 
 /** 達成率（%）のヒストグラムの区間。 */
 export interface Bin {
@@ -51,14 +51,14 @@ export interface CrossCell {
   up: number;
 }
 
-export function crosstab(rows: Row[], order: string[]): CrossCell[] {
+export function crosstab(loops: LoopRec[], order: string[]): CrossCell[] {
   const m = new Map<string, CrossCell>();
-  for (const r of rows) {
-    if (r.nextInitial === null || r.prevInitial === null) continue;
-    const k = r.prevReflection || "(空)";
+  for (const l of loops) {
+    if (l.nextInitial === null || l.initial === null) continue;
+    const k = l.reflection || "(空)";
     const c = m.get(k) ?? { reflection: k, down: 0, same: 0, up: 0 };
-    if (r.nextInitial < r.prevInitial) c.down++;
-    else if (r.nextInitial > r.prevInitial) c.up++;
+    if (l.nextInitial < l.initial) c.down++;
+    else if (l.nextInitial > l.initial) c.up++;
     else c.same++;
     m.set(k, c);
   }

@@ -73,6 +73,8 @@ export interface RawRow {
   pr?: number;
   pi?: number;
   lv?: number;
+  /** 過去の閉じたループ [シート年度, 反映状況の添字+1, FY S 当初, FY S+1 当初, 判定] */
+  pl?: [number, number, number | null, number | null, number][];
   rn?: boolean;
   sy?: number;
 }
@@ -117,11 +119,45 @@ export interface Row {
   prevInitial: number | null;
   /** 0 不明 / 1 対象外 / 2 整合 / 3 反映要確認 */
   verdict: number;
+  /** prevReflection などより前の閉じたループ（シート年度の昇順） */
+  pastLoops: LoopRec[];
   renamed: boolean;
   /** この行の最新シートの事業年度。meta.sheetYear より古ければ実績年度もずれる */
   sheetYear: number;
   /** この行の実績年度（sheetYear − 1） */
   actualYear: number;
+}
+
+/** シート S のループ 1 つ。S シートの反映状況と、FY S 当初 → FY S+1 当初（S+1 シート）。判定は Go 側のもの。 */
+export interface LoopRec {
+  sheet: number;
+  reflection: string;
+  initial: number | null;
+  nextInitial: number | null;
+  verdict: number;
+}
+
+/**
+ * 行の、シート S のループ。最新シートの 1 年前のループは prevReflection などから、それより前は pastLoops から取る。
+ * なければ null（S+1 のシートがない、または最新シートが S より前）。
+ */
+export function loopFor(r: Row, sheet: number): LoopRec | null {
+  if (sheet === r.sheetYear - 1) {
+    if (!r.prevReflection && r.prevInitial === null && r.verdict === 0) return null;
+    return { sheet, reflection: r.prevReflection, initial: r.prevInitial, nextInitial: r.nextInitial, verdict: r.verdict };
+  }
+  return r.pastLoops.find((l) => l.sheet === sheet) ?? null;
+}
+
+/** シート S の反映状況（その年度のシートがなければ空）。 */
+export function reflectionIn(r: Row, sheet: number): string {
+  if (sheet === r.sheetYear) return r.reflection;
+  return loopFor(r, sheet)?.reflection ?? "";
+}
+
+/** 結合したシートのうち、翌年のシートもある年度（ループが閉じうる S）。昇順。 */
+export function loopSheets(meta: Meta): number[] {
+  return meta.sheetYears.filter((y) => meta.sheetYears.includes(y + 1));
 }
 
 export const VERDICT_LABEL: Record<number, string> = { 0: "不明", 1: "判定対象外", 2: "整合", 3: "反映要確認" };
@@ -159,6 +195,13 @@ export function decodeRow(r: RawRow, meta: Meta): Row {
     prevReflection: r.pr && r.pr > 0 ? (meta.reflections[r.pr - 1] ?? "") : "",
     prevInitial: n(r.pi),
     verdict: r.lv ?? 0,
+    pastLoops: (r.pl ?? []).map(([sheet, refl, initial, nextInitial, verdict]) => ({
+      sheet,
+      reflection: refl > 0 ? (meta.reflections[refl - 1] ?? "") : "",
+      initial,
+      nextInitial,
+      verdict,
+    })),
     renamed: r.rn ?? false,
     sheetYear: r.sy ?? meta.sheetYear,
     actualYear: (r.sy ?? meta.sheetYear) - 1,

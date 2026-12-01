@@ -27,8 +27,9 @@
 - `rs.Multi{Dirs}` は各年度の `Dir` のイテレータを並走させ、同じ ID のシートを年度順に `[]*Sheet` で渡す。`Dir.Year` と CSV の事業年度が違えばエラー
 - `lifecycle.Track(sheets)` → `Timeline{Years, Loops, Names, Notes}`。`Years` は予算年度ごとに最新シートの値、`Loops` はシート S の反映 → S+1 の当初・執行
 - `YearRow.Revised` は古いシートとの差異（`Revision`、`String()` が注記の文言）。兆候「シート間の改訂」に数えるのは `QualifyingRevisions` で絞ったものだけ（注記はすべての差異）
-- `SummarizeTimeline` は最新シートの `Summary` に `PrevReflection / PrevInitial / LoopVerdict / Renamed` を足す。JSON キーは `pr, pi, lv, rn`
-- フロントの「ループ検証」ビュー（`web/src/views/loops.ts`）は `nextInitial − prevInitial` で増減を出す（判定自体は Go の Verdict）
+- `SummarizeTimeline` は最新シートの `Summary` に `PrevReflection / PrevInitial / LoopVerdict / Renamed` を足す。JSON キーは `pr, pi, lv, rn`。「前年」は `Timeline.PrevLoop`（最新シートの 1 年前のシートの閉じたループ）だけ
+- それより前の閉じたループは `Summary.PastLoops` → JSON `pl`（`[シート年度, 反映の添字+1, FY S 当初, FY S+1 当初, 判定]` の配列。3 年結合で 4,807 事業・約 170KB）。兆候・入口・一覧の列には使わない
+- フロントの「ループ検証」ビュー（`web/src/views/loops.ts`）は `loopFor(r, S)` で選んだ年度のループを取り、FY S+1 当初 − FY S 当初で増減を出す（判定自体は Go の Verdict）。URL の `y` で年度の組を選ぶ（既定は最新の組で、基準シート年度の行だけ）
 
 ## 全事業の読み取り（rs.Each）
 

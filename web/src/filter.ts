@@ -1,4 +1,4 @@
-import type { Row } from "./data.ts";
+import type { LoopRec, Row } from "./data.ts";
 
 /** 検索用の正規化: NFKC + 小文字 + 空白除去。全角英数や半角カナの揺れを吸収する。 */
 export function normalize(s: string): string {
@@ -57,6 +57,12 @@ export function initialDelta(r: Row): number | null {
   return r.nextInitial - r.prevInitial;
 }
 
+/** ループ 1 つの FY S+1 当初 − FY S 当初。どちらか無ければ null。 */
+export function loopDelta(l: LoopRec | null): number | null {
+  if (!l || l.nextInitial === null || l.initial === null) return null;
+  return l.nextInitial - l.initial;
+}
+
 /** ソートキーの値。null は常に末尾。 */
 export function sortValue(r: Row, key: SortKey): number | null {
   switch (key) {
@@ -89,10 +95,11 @@ export function sortValue(r: Row, key: SortKey): number | null {
   }
 }
 
-export function sortRows(rows: Row[], key: SortKey, dir: SortDir): Row[] {
+/** value を渡すと、その値で並べる（#loops で選んだ年度のループの判定・増減で並べるなど）。 */
+export function sortRows(rows: Row[], key: SortKey, dir: SortDir, value: (r: Row, key: SortKey) => number | null = sortValue): Row[] {
   const sign = dir === "asc" ? 1 : -1;
   return rows
-    .map((r, i) => ({ r, i, v: sortValue(r, key) }))
+    .map((r, i) => ({ r, i, v: value(r, key) }))
     .sort((a, b) => {
       if (a.v === null && b.v === null) return a.i - b.i;
       if (a.v === null) return 1;

@@ -6,7 +6,7 @@ import type { Row } from "../src/data.ts";
 const row = (o: Partial<Row>): Row => ({
   id: "1", name: "", ministry: "", category: "", reflection: "", request: null, initial: null, supplementary: null, current: null, executed: null,
   execRate: null, execState: "", carriedOut: null, unused: null, unusedDiff: null, unusedState: "", reflected: null, reflectedChange: null,
-  nextInitial: null, nextRequest: null, byYear: [], outcomes: 0, rates: [], signals: 0, signalCodes: [], prevReflection: "", prevInitial: null, verdict: 0, renamed: false, sheetYear: 2024, actualYear: 2023, ...o,
+  nextInitial: null, nextRequest: null, byYear: [], outcomes: 0, rates: [], signals: 0, signalCodes: [], prevReflection: "", prevInitial: null, verdict: 0, pastLoops: [], renamed: false, sheetYear: 2024, actualYear: 2023, ...o,
 });
 
 test("histogram bins are exhaustive and exclusive", () => {
@@ -23,7 +23,7 @@ test("countSignals", () => {
 });
 
 test("crosstab groups by previous reflection and delta direction", () => {
-  const mk = (pr: string, pi: number | null, ni: number | null) => ({ ...row({}), prevReflection: pr, prevInitial: pi, nextInitial: ni });
+  const mk = (reflection: string, initial: number | null, nextInitial: number | null) => ({ sheet: 2024, reflection, initial, nextInitial, verdict: 0 });
   const cells = crosstab([mk("縮減", 100, 90), mk("縮減", 100, 100), mk("現状通り", 50, 60), mk("", 10, 5), mk("縮減", null, 5)], ["縮減", "廃止", "現状通り", "(空)"]);
   assert.deepEqual(cells.map((c) => [c.reflection, c.down, c.same, c.up]), [["縮減", 1, 1, 0], ["現状通り", 0, 0, 1], ["(空)", 1, 0, 0]]);
 });

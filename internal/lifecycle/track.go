@@ -345,7 +345,13 @@ func judgeLoop(lp Loop) LoopVerdict {
 func SummarizeTimeline(tl *Timeline, th Thresholds) Summary {
 	sm := Summarize(tl.Latest, th)
 	sm.SheetYears = tl.SheetYears
-	if prev, ok := tl.PrevLoop(); ok {
+	prev, hasPrev := tl.PrevLoop()
+	for _, lp := range tl.Loops {
+		if lp.Closed && (!hasPrev || lp.SheetYear < prev.SheetYear) {
+			sm.PastLoops = append(sm.PastLoops, lp)
+		}
+	}
+	if hasPrev {
 		sm.PrevReflection = prev.Reflection
 		sm.PrevInitial = prev.Initial
 		sm.PrevChangeReason = prev.ChangeReason
