@@ -188,7 +188,7 @@ func TestTrackGapSheetYears(t *testing.T) {
 		t.Errorf("PrevLoop should be absent for sheets %v", tl.SheetYears)
 	}
 	sm := SummarizeTimeline(tl, Thresholds{})
-	if sm.PrevReflection != "" || sm.PrevInitial.Valid || sm.LoopVerdict != VerdictUnknown || sm.Signals.Has(SignalReflectionContradicted) {
+	if sm.PrevReflection != "" || sm.PrevInitial.Valid || sm.LoopVerdict != VerdictUnknown || sm.Signals.Has(SignalReflectionContradicted) || len(sm.PastLoops) != 0 {
 		t.Errorf("summary = %+v", sm)
 	}
 	if evs := Explain(tl, SignalReflectionContradicted|SignalRequestZeroed, Thresholds{}); len(evs) != 2 || evs[0].Text != "" || evs[0].Year != 0 {
@@ -202,8 +202,34 @@ func TestTrackGapSheetYears(t *testing.T) {
 	if lp, ok := tl.PrevLoop(); !ok || lp.SheetYear != 2025 {
 		t.Errorf("PrevLoop = %+v, %v", lp, ok)
 	}
-	if sm := SummarizeTimeline(tl, Thresholds{}); sm.PrevReflection != "廃止" || sm.LoopVerdict != VerdictContradiction {
+	sm = SummarizeTimeline(tl, Thresholds{})
+	if sm.PrevReflection != "廃止" || sm.LoopVerdict != VerdictContradiction {
 		t.Errorf("adjacent summary = %+v", sm)
+	}
+	// 2024→2025 のループは過去のループとして持つ（兆候・LoopVerdict には入れない）
+	if len(sm.PastLoops) != 1 || sm.PastLoops[0].SheetYear != 2024 || sm.PastLoops[0].Reflection != "廃止" || sm.PastLoops[0].NextInitial.Value != 100 || sm.PastLoops[0].Verdict != VerdictConsistent {
+		t.Errorf("past loops = %+v", sm.PastLoops)
+	}
+}
+
+// 2024・2025・2027 年度のシートがある事業: 2025 年度シートのループは閉じないが、
+// 2024→2025 の過去のループに 2025 年度シートの反映状況を持つ（横断ビューの「S+1 反映」の列）。
+func TestTrackPastLoopNextReflection(t *testing.T) {
+	sheet := func(fy int, refl string) *rs.Sheet {
+		return &rs.Sheet{FiscalYear: fy, Project: rs.Project{ID: "1"}, Budgets: []rs.BudgetYear{
+			{Year: fy, HasTotal: true, Total: rs.BudgetTotal{Initial: y(100)}},
+		}, Evaluation: rs.Evaluation{Reflection: refl}}
+	}
+	tl := Track([]*rs.Sheet{sheet(2024, "縮減"), sheet(2025, "現状通り"), sheet(2027, "廃止")}, Thresholds{})
+	if _, ok := tl.PrevLoop(); ok {
+		t.Errorf("PrevLoop should be absent for sheets %v", tl.SheetYears)
+	}
+	if lp := tl.Loops[1]; lp.Closed || lp.NextReflection != "" {
+		t.Errorf("2025 loop = %+v", lp)
+	}
+	sm := SummarizeTimeline(tl, Thresholds{})
+	if len(sm.PastLoops) != 1 || sm.PastLoops[0].SheetYear != 2024 || sm.PastLoops[0].NextReflection != "現状通り" {
+		t.Errorf("past loops = %+v", sm.PastLoops)
 	}
 }
 

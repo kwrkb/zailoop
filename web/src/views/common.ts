@@ -1,5 +1,5 @@
-import { VERDICT_LABEL, type Meta, type Row } from "../data.ts";
-import { initialDelta } from "../filter.ts";
+import { VERDICT_LABEL, loopFor, type LoopRec, type Meta, type Row } from "../data.ts";
+import { loopDelta } from "../filter.ts";
 import { h, raw, type Child } from "../dom.ts";
 import { yenFull, yenShort, pct } from "../format.ts";
 import { bar, sparkline } from "../svg.ts";
@@ -196,14 +196,19 @@ export function summaryLine(n: number, total: number): HTMLElement {
 
 /** 前年シートの反映状況 → 翌年当初（FY S+1）の増減セル。複数年度のときだけ意味を持つ。 */
 export function loopCell(r: Row): HTMLElement {
-  const d = initialDelta(r);
-  if (!r.prevReflection && d === null) return h("td", { class: "muted" }, "—");
-  const cls = r.verdict === 3 ? "attn" : r.verdict === 2 ? "good" : "";
+  return loopCellOf(loopFor(r, r.sheetYear - 1));
+}
+
+/** ループ 1 つの「S シートの反映 → FY S+1 当初の増減」セル。 */
+export function loopCellOf(l: LoopRec | null): HTMLElement {
+  const d = loopDelta(l);
+  if (!l || (!l.reflection && d === null)) return h("td", { class: "muted" }, "—");
+  const cls = l.verdict === 3 ? "attn" : l.verdict === 2 ? "good" : "";
   const arrow = d === null ? "" : d < 0 ? "↓" : d > 0 ? "↑" : "→";
   return h(
     "td",
-    { class: `loop ${cls}`, title: d === null ? "" : `翌年当初の増減 ${yenFull(d)}（${VERDICT_LABEL[r.verdict] ?? ""}）` },
-    r.prevReflection || "(空)",
+    { class: `loop ${cls}`, title: d === null ? "" : `翌年当初の増減 ${yenFull(d)}（${VERDICT_LABEL[l.verdict] ?? ""}）` },
+    l.reflection || "(空)",
     " ",
     h("span", { class: "arrow" }, arrow, d === null ? "" : ` ${yenShort(Math.abs(d))}`),
   );

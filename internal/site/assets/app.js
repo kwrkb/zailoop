@@ -1,6 +1,25 @@
 "use strict";
 (() => {
   // src/data.ts
+  function loopFor(r, sheet) {
+    if (sheet === r.sheetYear - 1) {
+      if (!r.prevReflection && r.prevInitial === null && r.verdict === 0) return null;
+      return { sheet, reflection: r.prevReflection, initial: r.prevInitial, nextInitial: r.nextInitial, verdict: r.verdict, nextReflection: r.reflection };
+    }
+    return r.pastLoops.find((l) => l.sheet === sheet) ?? null;
+  }
+  function reflectionIn(r, sheet) {
+    if (sheet === r.sheetYear) return r.reflection;
+    return loopFor(r, sheet)?.reflection ?? loopFor(r, sheet - 1)?.nextReflection ?? "";
+  }
+  function loopSheets(meta) {
+    return meta.sheetYears.filter((y) => meta.sheetYears.includes(y + 1));
+  }
+  function defaultLoopSheet(meta) {
+    const sheets = loopSheets(meta);
+    if (sheets.includes(meta.sheetYear - 1)) return meta.sheetYear - 1;
+    return sheets[sheets.length - 1] ?? null;
+  }
   var VERDICT_LABEL = { 0: "\u4E0D\u660E", 1: "\u5224\u5B9A\u5BFE\u8C61\u5916", 2: "\u6574\u5408", 3: "\u53CD\u6620\u8981\u78BA\u8A8D" };
   var n = (v) => v === void 0 ? null : v;
   function decodeRow(r, meta) {
@@ -34,6 +53,14 @@
       prevReflection: r.pr && r.pr > 0 ? meta.reflections[r.pr - 1] ?? "" : "",
       prevInitial: n(r.pi),
       verdict: r.lv ?? 0,
+      pastLoops: (r.pl ?? []).map(([sheet, refl, initial, nextInitial, verdict, nextRefl]) => ({
+        sheet,
+        reflection: refl > 0 ? meta.reflections[refl - 1] ?? "" : "",
+        initial,
+        nextInitial,
+        verdict,
+        nextReflection: nextRefl > 0 ? meta.reflections[nextRefl - 1] ?? "" : ""
+      })),
       renamed: r.rn ?? false,
       sheetYear: r.sy ?? meta.sheetYear,
       actualYear: (r.sy ?? meta.sheetYear) - 1
@@ -113,6 +140,10 @@
     if (r.nextInitial === null || r.prevInitial === null) return null;
     return r.nextInitial - r.prevInitial;
   }
+  function loopDelta(l) {
+    if (!l || l.nextInitial === null || l.initial === null) return null;
+    return l.nextInitial - l.initial;
+  }
   function sortValue(r, key) {
     switch (key) {
       case "id":
@@ -143,9 +174,9 @@
         return initialDelta(r);
     }
   }
-  function sortRows(rows, key, dir) {
+  function sortRows(rows, key, dir, value = sortValue) {
     const sign = dir === "asc" ? 1 : -1;
-    return rows.map((r, i) => ({ r, i, v: sortValue(r, key) })).sort((a, b) => {
+    return rows.map((r, i) => ({ r, i, v: value(r, key) })).sort((a, b) => {
       if (a.v === null && b.v === null) return a.i - b.i;
       if (a.v === null) return 1;
       if (b.v === null) return -1;
@@ -218,14 +249,14 @@
   function withRates(rows) {
     return rows.filter((r) => r.rates.length > 0);
   }
-  function crosstab(rows, order) {
+  function crosstab(loops, order) {
     const m = /* @__PURE__ */ new Map();
-    for (const r of rows) {
-      if (r.nextInitial === null || r.prevInitial === null) continue;
-      const k = r.prevReflection || "(\u7A7A)";
+    for (const l of loops) {
+      if (l.nextInitial === null || l.initial === null) continue;
+      const k = l.reflection || "(\u7A7A)";
       const c = m.get(k) ?? { reflection: k, down: 0, same: 0, up: 0 };
-      if (r.nextInitial < r.prevInitial) c.down++;
-      else if (r.nextInitial > r.prevInitial) c.up++;
+      if (l.nextInitial < l.initial) c.down++;
+      else if (l.nextInitial > l.initial) c.up++;
       else c.same++;
       m.set(k, c);
     }
@@ -445,14 +476,17 @@
     return h("p", { class: "count muted" }, `${n2.toLocaleString("ja-JP")} / ${total.toLocaleString("ja-JP")} \u4E8B\u696D`);
   }
   function loopCell(r) {
-    const d = initialDelta(r);
-    if (!r.prevReflection && d === null) return h("td", { class: "muted" }, "\u2014");
-    const cls = r.verdict === 3 ? "attn" : r.verdict === 2 ? "good" : "";
+    return loopCellOf(loopFor(r, r.sheetYear - 1));
+  }
+  function loopCellOf(l) {
+    const d = loopDelta(l);
+    if (!l || !l.reflection && d === null) return h("td", { class: "muted" }, "\u2014");
+    const cls = l.verdict === 3 ? "attn" : l.verdict === 2 ? "good" : "";
     const arrow = d === null ? "" : d < 0 ? "\u2193" : d > 0 ? "\u2191" : "\u2192";
     return h(
       "td",
-      { class: `loop ${cls}`, title: d === null ? "" : `\u7FCC\u5E74\u5F53\u521D\u306E\u5897\u6E1B ${yenFull(d)}\uFF08${VERDICT_LABEL[r.verdict] ?? ""}\uFF09` },
-      r.prevReflection || "(\u7A7A)",
+      { class: `loop ${cls}`, title: d === null ? "" : `\u7FCC\u5E74\u5F53\u521D\u306E\u5897\u6E1B ${yenFull(d)}\uFF08${VERDICT_LABEL[l.verdict] ?? ""}\uFF09` },
+      l.reflection || "(\u7A7A)",
       " ",
       h("span", { class: "arrow" }, arrow, d === null ? "" : ` ${yenShort(Math.abs(d))}`)
     );
@@ -725,34 +759,50 @@
     const shown = Number(params.get("n") ?? PAGE) || PAGE;
     const set = (k, v) => setAll({ [k]: v });
     const setAll = (changes) => update(withParams(params, { ...changes, n: null }));
-    const prevYear = meta.sheetYears.length > 1 ? meta.sheetYears[meta.sheetYears.length - 2] ?? null : null;
-    if (prevYear === null) {
+    const sheets = loopSheets(meta);
+    const latest = sheets.includes(meta.sheetYear - 1) ? meta.sheetYear - 1 : null;
+    const fallback = defaultLoopSheet(meta);
+    if (fallback === null) {
+      const msg = meta.sheetYears.length <= 1 ? "\u3053\u306E\u30B5\u30A4\u30C8\u306F 1 \u5E74\u5EA6\u5206\u306E\u30B7\u30FC\u30C8\u3060\u3051\u3067\u751F\u6210\u3055\u308C\u3066\u3044\u307E\u3059\u3002" : `\u3053\u306E\u30B5\u30A4\u30C8\u306E\u30B7\u30FC\u30C8\uFF08${meta.sheetYears.join("\u30FB")} \u5E74\u5EA6\uFF09\u306B\u306F\u3001\u9023\u7D9A\u3059\u308B\u5E74\u5EA6\u306E\u7D44\u304C\u3042\u308A\u307E\u305B\u3093\u3002`;
       root.replaceChildren(
         h("h2", {}, "\u30EB\u30FC\u30D7\u691C\u8A3C"),
-        h("p", { class: "muted" }, "\u3053\u306E\u30B5\u30A4\u30C8\u306F 1 \u5E74\u5EA6\u5206\u306E\u30B7\u30FC\u30C8\u3060\u3051\u3067\u751F\u6210\u3055\u308C\u3066\u3044\u307E\u3059\u3002\u7FCC\u5E74\u306E\u30B7\u30FC\u30C8\u3068\u7A81\u304D\u5408\u308F\u305B\u308B\u306B\u306F zailoop build --years 2024,2025 \u306E\u3088\u3046\u306B\u8907\u6570\u5E74\u5EA6\u3092\u6307\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002")
+        h("p", { class: "muted" }, `${msg}\u7FCC\u5E74\u306E\u30B7\u30FC\u30C8\u3068\u7A81\u304D\u5408\u308F\u305B\u308B\u306B\u306F zailoop build --years 2024,2025 \u306E\u3088\u3046\u306B\u9023\u7D9A\u3059\u308B\u8907\u6570\u5E74\u5EA6\u3092\u6307\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002`)
       );
       return;
     }
-    const scoped = applyFilter(
-      rows.filter((r) => r.sheetYear === meta.sheetYear),
-      { ministry: m, q }
+    const y = Number(params.get("y"));
+    const S = sheets.includes(y) ? y : fallback;
+    const isLatest = S === latest;
+    const base = isLatest ? rows.filter((r) => r.sheetYear === meta.sheetYear) : rows.filter((r) => loopFor(r, S) !== null);
+    const scoped = applyFilter(base, { ministry: m, q });
+    const loopOf = new Map(scoped.map((r) => [r, loopFor(r, S)]));
+    const lp = (r) => loopOf.get(r) ?? null;
+    const cells = crosstab(
+      scoped.map(lp).filter((l) => l !== null),
+      ORDER
     );
-    const cells = crosstab(scoped, ORDER);
+    const value = (r, key) => {
+      if (key === "verdict") return lp(r)?.verdict ?? null;
+      if (key === "delta") return loopDelta(lp(r));
+      return sortValue(r, key);
+    };
     const list = sortRows(
       scoped.filter((r) => {
-        if (r.nextInitial === null || r.prevInitial === null) return false;
-        if (refl && (r.prevReflection || "(\u7A7A)") !== refl) return false;
-        if (dir === "down" && !(r.nextInitial < r.prevInitial)) return false;
-        if (dir === "same" && r.nextInitial !== r.prevInitial) return false;
-        if (dir === "up" && !(r.nextInitial > r.prevInitial)) return false;
-        if (verdict && String(r.verdict) !== verdict) return false;
+        const l = lp(r);
+        if (!l || l.nextInitial === null || l.initial === null) return false;
+        if (refl && (l.reflection || "(\u7A7A)") !== refl) return false;
+        if (dir === "down" && !(l.nextInitial < l.initial)) return false;
+        if (dir === "same" && l.nextInitial !== l.initial) return false;
+        if (dir === "up" && !(l.nextInitial > l.initial)) return false;
+        if (verdict && String(l.verdict) !== verdict) return false;
         return true;
       }),
       sort.key,
-      sort.dir
+      sort.dir,
+      value
     );
     const table = h("table", { class: "cross" });
-    table.appendChild(h("thead", {}, h("tr", {}, h("th", {}, `${prevYear}\u5E74\u5EA6\u30B7\u30FC\u30C8\u306E\u53CD\u6620\u72B6\u6CC1`), h("th", { class: "num" }, "\u6E1B\u984D"), h("th", { class: "num" }, "\u540C\u984D"), h("th", { class: "num" }, "\u5897\u984D"))));
+    table.appendChild(h("thead", {}, h("tr", {}, h("th", {}, `${S}\u5E74\u5EA6\u30B7\u30FC\u30C8\u306E\u53CD\u6620\u72B6\u6CC1`), h("th", { class: "num" }, "\u6E1B\u984D"), h("th", { class: "num" }, "\u540C\u984D"), h("th", { class: "num" }, "\u5897\u984D"))));
     const tbody = h("tbody");
     for (const c of cells) {
       const cell = (d, n2) => h("td", { class: `num ${refl === c.reflection && dir === d ? "on" : ""}` }, h("button", { type: "button", onclick: () => setAll({ r: c.reflection, d }) }, String(n2)));
@@ -760,9 +810,16 @@
       tbody.appendChild(rowEl);
     }
     table.appendChild(tbody);
+    const pairSelect = sheets.length > 1 ? select(
+      "y",
+      [...sheets].reverse().map((s) => ({ value: String(s), label: `${s}\u2192${s + 1} \u5E74\u5EA6\u30B7\u30FC\u30C8${s === latest ? "\uFF08\u6700\u65B0\uFF09" : ""}` })),
+      String(S),
+      (v) => setAll({ y: Number(v) === fallback ? null : v, r: null, d: null })
+    ) : null;
     const controls = h(
       "div",
       { class: "controls" },
+      pairSelect,
       searchInput(q, (v) => set("q", v)),
       select("m", ministryOptions(rows, meta), m, (v) => set("m", v)),
       select(
@@ -781,17 +838,21 @@
     );
     const { tbody: listBody, more } = paged(
       list,
-      (r) => h(
-        "tr",
-        {},
-        nameCell(r, meta),
-        loopCell(r),
-        yenCell(r.prevInitial),
-        yenCell(r.nextInitial),
-        h("td", { class: `verdict ${r.verdict === 3 ? "attn" : r.verdict === 2 ? "good" : "muted"}` }, VERDICT_LABEL[r.verdict] ?? ""),
-        h("td", { class: "refl" }, r.reflection),
-        badges(r, meta)
-      ),
+      (r) => {
+        const l = lp(r);
+        const v = l?.verdict ?? 0;
+        return h(
+          "tr",
+          {},
+          nameCell(r, meta),
+          loopCellOf(l),
+          yenCell(l?.initial ?? null),
+          yenCell(l?.nextInitial ?? null),
+          h("td", { class: `verdict ${v === 3 ? "attn" : v === 2 ? "good" : "muted"}` }, VERDICT_LABEL[v] ?? ""),
+          h("td", { class: "refl" }, reflectionIn(r, S + 1)),
+          badges(r, meta)
+        );
+      },
       shown,
       () => {
         const p = new URLSearchParams(params);
@@ -799,9 +860,10 @@
         update(p);
       }
     );
+    const scope = isLatest ? `${meta.sheetYear}\u5E74\u5EA6\u30B7\u30FC\u30C8\u306B\u8F09\u3063\u3066\u3044\u306A\u3044\u4E8B\u696D\u306F\u3001\u6BD4\u3079\u308B\u5E74\u5EA6\u304C 1 \u5E74\u305A\u308C\u308B\u305F\u3081\u542B\u307F\u307E\u305B\u3093\u3002` : `${S}\u5E74\u5EA6\u3068${S + 1}\u5E74\u5EA6\u306E\u4E21\u65B9\u306E\u30B7\u30FC\u30C8\u304C\u3042\u308B\u4E8B\u696D\u3092\u5BFE\u8C61\u306B\u3057\u3001${meta.sheetYear}\u5E74\u5EA6\u30B7\u30FC\u30C8\u306B\u8F09\u3063\u3066\u3044\u306A\u3044\u4E8B\u696D\u3082\u542B\u307F\u307E\u3059\u3002\u5146\u5019\u306E\u5217\u306F\u5404\u4E8B\u696D\u306E\u6700\u65B0\u306E\u30B7\u30FC\u30C8\u306E\u3082\u306E\u3067\u3059\u3002`;
     root.replaceChildren(
-      h("h2", {}, "\u30EB\u30FC\u30D7\u691C\u8A3C", h("small", { class: "muted" }, ` ${prevYear}\u5E74\u5EA6\u30B7\u30FC\u30C8\u306E\u300C\u6982\u7B97\u8981\u6C42\u3078\u306E\u53CD\u6620\u72B6\u6CC1\u300D\u304C\u3001${prevYear + 1}\u5E74\u5EA6\u30B7\u30FC\u30C8\u306E\u5F53\u521D\u4E88\u7B97\u306B\u3069\u3046\u73FE\u308C\u305F\u304B`)),
-      h("p", { class: "muted" }, `\u6BD4\u8F03\u306F FY${prevYear} \u5F53\u521D\uFF08${prevYear}\u5E74\u5EA6\u30B7\u30FC\u30C8\uFF09\u3068 FY${prevYear + 1} \u5F53\u521D\uFF08${prevYear + 1}\u5E74\u5EA6\u30B7\u30FC\u30C8\uFF09\u3002\u7E2E\u6E1B\u30FB\u5EC3\u6B62\u30FB\u7D42\u4E86\u4E88\u5B9A\u3060\u3063\u305F\u306E\u306B\u7FCC\u5E74\u5EA6\u306E\u5F53\u521D\u4E88\u7B97\u304C\u5897\u3048\u305F\u4E8B\u696D\u3092\u300C\u53CD\u6620\u8981\u78BA\u8A8D\u300D\u3068\u3057\u307E\u3059\u3002\u4E8B\u696D\u306E\u518D\u7DE8\u30FB\u79FB\u7BA1\u306A\u3069\u3067\u3082\u8D77\u3053\u308A\u3001\u4E0D\u6B63\u3084\u7121\u99C4\u3092\u793A\u3059\u3082\u306E\u3067\u306F\u3042\u308A\u307E\u305B\u3093\u3002\u4EBA\u304C\u8A73\u3057\u304F\u8ABF\u3079\u308B\u5019\u88DC\u3092\u7D5E\u308A\u8FBC\u3080\u305F\u3081\u306E\u3001\u3053\u306E\u30B5\u30A4\u30C8\u72EC\u81EA\u306E\u76EE\u5370\u3067\u3059\u3002${meta.sheetYear}\u5E74\u5EA6\u30B7\u30FC\u30C8\u306B\u8F09\u3063\u3066\u3044\u306A\u3044\u4E8B\u696D\u306F\u3001\u6BD4\u3079\u308B\u5E74\u5EA6\u304C 1 \u5E74\u305A\u308C\u308B\u305F\u3081\u542B\u307F\u307E\u305B\u3093\u3002`),
+      h("h2", {}, "\u30EB\u30FC\u30D7\u691C\u8A3C", h("small", { class: "muted" }, ` ${S}\u5E74\u5EA6\u30B7\u30FC\u30C8\u306E\u300C\u6982\u7B97\u8981\u6C42\u3078\u306E\u53CD\u6620\u72B6\u6CC1\u300D\u304C\u3001${S + 1}\u5E74\u5EA6\u30B7\u30FC\u30C8\u306E\u5F53\u521D\u4E88\u7B97\u306B\u3069\u3046\u73FE\u308C\u305F\u304B`)),
+      h("p", { class: "muted" }, `\u6BD4\u8F03\u306F FY${S} \u5F53\u521D\uFF08${S}\u5E74\u5EA6\u30B7\u30FC\u30C8\uFF09\u3068 FY${S + 1} \u5F53\u521D\uFF08${S + 1}\u5E74\u5EA6\u30B7\u30FC\u30C8\uFF09\u3002\u7E2E\u6E1B\u30FB\u5EC3\u6B62\u30FB\u7D42\u4E86\u4E88\u5B9A\u3060\u3063\u305F\u306E\u306B\u7FCC\u5E74\u5EA6\u306E\u5F53\u521D\u4E88\u7B97\u304C\u5897\u3048\u305F\u4E8B\u696D\u3092\u300C\u53CD\u6620\u8981\u78BA\u8A8D\u300D\u3068\u3057\u307E\u3059\u3002\u4E8B\u696D\u306E\u518D\u7DE8\u30FB\u79FB\u7BA1\u306A\u3069\u3067\u3082\u8D77\u3053\u308A\u3001\u4E0D\u6B63\u3084\u7121\u99C4\u3092\u793A\u3059\u3082\u306E\u3067\u306F\u3042\u308A\u307E\u305B\u3093\u3002\u4EBA\u304C\u8A73\u3057\u304F\u8ABF\u3079\u308B\u5019\u88DC\u3092\u7D5E\u308A\u8FBC\u3080\u305F\u3081\u306E\u3001\u3053\u306E\u30B5\u30A4\u30C8\u72EC\u81EA\u306E\u76EE\u5370\u3067\u3059\u3002${scope}`),
       controls,
       table,
       summaryLine(list.length, scoped.length),
@@ -815,11 +877,11 @@
             "tr",
             {},
             h("th", {}, "\u4E8B\u696D\u540D"),
-            h("th", {}, `${prevYear} \u53CD\u6620 \u2192 \u5F53\u521D`),
-            h("th", { class: "num" }, `FY${prevYear} \u5F53\u521D`),
-            h("th", { class: "num" }, `FY${prevYear + 1} \u5F53\u521D`),
+            h("th", {}, `${S} \u53CD\u6620 \u2192 \u5F53\u521D`),
+            h("th", { class: "num" }, `FY${S} \u5F53\u521D`),
+            h("th", { class: "num" }, `FY${S + 1} \u5F53\u521D`),
             th("\u5224\u5B9A", meta, "\u30EB\u30FC\u30D7\u691C\u8A3C"),
-            h("th", {}, `${prevYear + 1} \u53CD\u6620`),
+            h("th", {}, `${S + 1} \u53CD\u6620`),
             h("th", {}, "\u5146\u5019")
           )
         ),

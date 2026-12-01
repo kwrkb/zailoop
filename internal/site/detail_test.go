@@ -2,6 +2,7 @@ package site
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -262,5 +263,25 @@ func TestDetailMultiTimelineMerged(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("detail missing %q", want)
 		}
+	}
+}
+
+func TestIndexRowPastLoops(t *testing.T) {
+	b := newIndexBuilder(2026)
+	b.add(lifecycle.Summary{ID: "1", Name: "x", SheetYear: 2026, PastLoops: []lifecycle.Loop{
+		{SheetYear: 2024, Reflection: "縮減", Initial: y(100), NextInitial: y(120), NextReflection: "現状通り", Closed: true, Verdict: lifecycle.VerdictContradiction},
+		{SheetYear: 2023, Reflection: "", Initial: rs.Yen{}, NextInitial: y(5), Closed: true},
+	}})
+	b.add(lifecycle.Summary{ID: "2", Name: "y", SheetYear: 2026})
+	js, err := json.Marshal(b.rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refl, next := b.reflections.get("縮減")+1, b.reflections.get("現状通り")+1
+	if want := fmt.Sprintf(`"pl":[[2024,%d,100,120,3,%d],[2023,0,null,5,0,0]]`, refl, next); !strings.Contains(string(js), want) {
+		t.Errorf("row json = %s, want %s", js, want)
+	}
+	if strings.Count(string(js), `"pl"`) != 1 { // 過去のループがない行には出さない
+		t.Errorf("pl should be omitted when empty: %s", js)
 	}
 }
