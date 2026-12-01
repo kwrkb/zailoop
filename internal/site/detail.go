@@ -58,6 +58,7 @@ var funcs = template.FuncMap{
 	"loopReflectedNote": func() string { return render.LoopReflectedNote },
 	"isAttn":            func(v lifecycle.LoopVerdict) bool { return v == lifecycle.VerdictContradiction },
 	"inc":               func(n int) int { return n + 1 },
+	"sub":               func(a, b int) int { return a - b },
 	"verdict":           func(v lifecycle.LoopVerdict) string { return v.String() },
 	"verdictClass": func(v lifecycle.LoopVerdict) string {
 		switch v {
@@ -169,7 +170,11 @@ func writeDetail(w io.Writer, tl *lifecycle.Timeline, sm lifecycle.Summary, th l
 	if len(lc.Years) > 0 {
 		var in []BarInput
 		for _, y := range lc.Years {
-			in = append(in, BarInput{Value: y.Initial}, BarInput{Value: y.Current}, BarInput{Value: y.Executed})
+			ex := BarInput{Value: y.Executed}
+			if y.Year > lc.ActualYear { // 執行が確定していない年度は 0 円ではなく未確定（年度をまたぐ推移と同じ表記）
+				ex = BarInput{Note: "未確定"}
+			}
+			in = append(in, BarInput{Value: y.Initial}, BarInput{Value: y.Current}, ex)
 		}
 		bars := Bars(in, render.Yen)
 		for i, y := range lc.Years {

@@ -178,13 +178,12 @@
   </dl>
   {{if .Outcomes}}
   <h3>成果指標（FY{{$n}}）</h3>
-  <table class="outcomes">
-    <thead><tr><th>種別</th><th>指標</th><th>目標</th><th>実績</th><th>達成率</th></tr></thead>
-    <tbody>{{range .Outcomes}}
-      <tr><td>{{.Kind}}{{term .Term}}</td><td>{{metric .}}</td><td>{{or .Target "—"}}</td><td>{{or .Actual "—"}}</td>
-        <td class="rate">{{if .Rate}}<svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect x="0" y="1" height="8" width="{{pct (ratePct .Rate)}}"></rect></svg>{{end}}<span>{{or .Rate "—"}}</span></td></tr>
-    {{end}}</tbody>
-  </table>
+  {{if gt (len .Outcomes) 10}}
+  {{template "outcomes" slice .Outcomes 0 10}}
+  <details class="more-outcomes"><summary>残り {{sub (len .Outcomes) 10}} 件を表示（全 {{len .Outcomes}} 件）</summary>
+  {{template "outcomes" slice .Outcomes 10}}
+  </details>
+  {{else}}{{template "outcomes" .Outcomes}}{{end}}
   {{end}}{{end}}
 </section>
 
@@ -238,3 +237,10 @@
 </footer>
 </body>
 </html>
+{{- define "outcomes"}}<table class="outcomes">
+    <thead><tr><th>種別</th><th>指標</th><th>目標</th><th>実績</th><th>達成率</th></tr></thead>
+    <tbody>{{range .}}
+      <tr><td>{{.Kind}}{{term .Term}}</td><td>{{metric .}}</td><td>{{or .Target "—"}}</td><td>{{or .Actual "—"}}</td>
+        <td class="rate">{{if .Rate}}<svg viewBox="0 0 100 10" preserveAspectRatio="none"><rect x="0" y="1" height="8" width="{{pct (ratePct .Rate)}}"></rect></svg>{{end}}<span>{{or .Rate "—"}}</span></td></tr>
+    {{end}}</tbody>
+  </table>{{end}}
