@@ -174,6 +174,39 @@ func TestAmountRevised(t *testing.T) {
 	}
 }
 
+// 中間の年度のシートがない事業（2024・2026 年度だけ）では、2024 年度シートのループを「前年」にしない。
+func TestTrackGapSheetYears(t *testing.T) {
+	s24 := &rs.Sheet{FiscalYear: 2024, Project: rs.Project{ID: "1"}, Budgets: []rs.BudgetYear{
+		{Year: 2024, HasTotal: true, Total: rs.BudgetTotal{Initial: y(100), NextRequest: y(150)}},
+	}, Evaluation: rs.Evaluation{Reflection: "廃止"}}
+	s26 := &rs.Sheet{FiscalYear: 2026, Project: rs.Project{ID: "1"}, Budgets: []rs.BudgetYear{
+		{Year: 2025, HasTotal: true, Total: rs.BudgetTotal{Initial: y(100), Current: y(100), Executed: y(80)}},
+		{Year: 2026, HasTotal: true, Total: rs.BudgetTotal{Initial: y(200)}},
+	}}
+	tl := Track([]*rs.Sheet{s24, s26}, Thresholds{})
+	if _, ok := tl.PrevLoop(); ok {
+		t.Errorf("PrevLoop should be absent for sheets %v", tl.SheetYears)
+	}
+	sm := SummarizeTimeline(tl, Thresholds{})
+	if sm.PrevReflection != "" || sm.PrevInitial.Valid || sm.LoopVerdict != VerdictUnknown || sm.Signals.Has(SignalReflectionContradicted) {
+		t.Errorf("summary = %+v", sm)
+	}
+	if evs := Explain(tl, SignalReflectionContradicted|SignalRequestZeroed, Thresholds{}); len(evs) != 2 || evs[0].Text != "" || evs[0].Year != 0 {
+		t.Errorf("evidence = %+v", evs)
+	}
+	// 隣り合うシートなら前年のループとして使う
+	s25 := &rs.Sheet{FiscalYear: 2025, Project: rs.Project{ID: "1"}, Budgets: []rs.BudgetYear{
+		{Year: 2025, HasTotal: true, Total: rs.BudgetTotal{Initial: y(100), NextRequest: y(150)}},
+	}, Evaluation: rs.Evaluation{Reflection: "廃止"}}
+	tl = Track([]*rs.Sheet{s24, s25, s26}, Thresholds{})
+	if lp, ok := tl.PrevLoop(); !ok || lp.SheetYear != 2025 {
+		t.Errorf("PrevLoop = %+v, %v", lp, ok)
+	}
+	if sm := SummarizeTimeline(tl, Thresholds{}); sm.PrevReflection != "廃止" || sm.LoopVerdict != VerdictContradiction {
+		t.Errorf("adjacent summary = %+v", sm)
+	}
+}
+
 func TestTrackSingleSheet(t *testing.T) {
 	tl := Track([]*rs.Sheet{sheet884()}, Thresholds{})
 	if len(tl.Loops) != 1 || tl.Loops[0].Closed || len(tl.Years) != 4 {

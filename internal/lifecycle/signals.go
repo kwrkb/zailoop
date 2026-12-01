@@ -297,10 +297,7 @@ type Evidence struct {
 func Explain(tl *Timeline, s Signal, th Thresholds) []Evidence {
 	th = th.WithDefaults()
 	lc := tl.Latest
-	var prev Loop
-	if len(tl.Loops) >= 2 {
-		prev = tl.Loops[len(tl.Loops)-2] // SummarizeTimeline と同じループ
-	}
+	prev, _ := tl.PrevLoop() // SummarizeTimeline と同じループ
 	var out []Evidence
 	for _, d := range SignalInfo {
 		if !s.Has(d.Signal) {

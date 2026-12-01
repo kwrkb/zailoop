@@ -236,9 +236,8 @@ func digest(tl *lifecycle.Timeline) []string {
 	// ループ検証の文があるときは、増減はそちら（判定と同じ基準額）だけで示す。
 	// シート間で FY N 当初が改訂された事業で、隣り合う 2 文の基準額が食い違わないようにする。
 	var loop string
-	if len(tl.Loops) >= 2 {
-		lp := tl.Loops[len(tl.Loops)-2]
-		if lp.Closed && lp.Verdict != lifecycle.VerdictUnknown {
+	if lp, ok := tl.PrevLoop(); ok {
+		if lp.Verdict != lifecycle.VerdictUnknown {
 			loop = fmt.Sprintf("ループ検証（このサイト独自の判定）: %d年度シートの反映「%s」に対し、FY%d 当初は %s → FY%d 当初 %s", lp.SheetYear, orText(lp.Reflection, "記載なし"), lp.SheetYear, render.YenShort(lp.Initial), lp.SheetYear+1, render.YenShort(lp.NextInitial))
 			if d, ok := change(lp.Initial, lp.NextInitial); ok {
 				loop += "（" + d + "）"

@@ -140,6 +140,20 @@ type Timeline struct {
 	PastParents []SheetRelated
 }
 
+// PrevLoop は最新シートの 1 年前のシートのループ（最新シートで閉じたもの）を返す。
+// 中間の年度のシートがない事業（例: 2024・2026 年度だけ）や、飛び飛びの年度を結合したときは false。
+// 2 年離れたシートの反映状況と当初予算を「前年」として比べないようにする。
+func (tl *Timeline) PrevLoop() (Loop, bool) {
+	if len(tl.Loops) < 2 || tl.Latest == nil {
+		return Loop{}, false
+	}
+	lp := tl.Loops[len(tl.Loops)-2]
+	if !lp.Closed || lp.SheetYear != tl.Latest.SheetYear-1 {
+		return Loop{}, false
+	}
+	return lp, true
+}
+
 // SheetRelated はどの事業年度のシートの記載かを添えた関連事業。
 type SheetRelated struct {
 	SheetYear int
@@ -331,8 +345,7 @@ func judgeLoop(lp Loop) LoopVerdict {
 func SummarizeTimeline(tl *Timeline, th Thresholds) Summary {
 	sm := Summarize(tl.Latest, th)
 	sm.SheetYears = tl.SheetYears
-	if len(tl.Loops) >= 2 {
-		prev := tl.Loops[len(tl.Loops)-2] // 最新の 1 つ前のシートのループ（Closed になりうる）
+	if prev, ok := tl.PrevLoop(); ok {
 		sm.PrevReflection = prev.Reflection
 		sm.PrevInitial = prev.Initial
 		sm.PrevChangeReason = prev.ChangeReason

@@ -33,7 +33,7 @@ test("overview sums only rows on the base sheet year", () => {
     row({ sheetYear: 2025, initial: 100, current: 120, executed: 90, signalCodes: ["cut"], verdict: 3 }),
     row({ sheetYear: 2025, initial: 50, current: 0, executed: 30, execState: "算出対象外" }),
     row({ sheetYear: 2025, initial: null, current: null, executed: null }),
-    row({ sheetYear: 2024, initial: 1000, current: 1000, executed: 10, signalCodes: ["low_execution"] }),
+    row({ sheetYear: 2024, initial: 1000, current: 1000, executed: 10, signalCodes: ["low_execution"], verdict: 3 }), // 基準より古いシートの反映要確認は数えない
   ];
   const o = overview(rows, 2025);
   assert.deepEqual({ ...o, execRate: null }, { projects: 4, onAxis: 3, initial: 150, current: 120, executed: 120, rateExecuted: 90, rateCurrent: 120, execRate: null, withSignals: 2, contradictions: 1 });

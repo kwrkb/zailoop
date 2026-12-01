@@ -87,8 +87,8 @@ export function overview(rows: Row[], sheetYear: number): Overview {
   const o: Overview = { projects: rows.length, onAxis: 0, initial: 0, current: 0, executed: 0, rateExecuted: 0, rateCurrent: 0, execRate: null, withSignals: 0, contradictions: 0 };
   for (const r of rows) {
     if (r.signalCodes.length > 0) o.withSignals++;
-    if (r.verdict === 3) o.contradictions++;
     if (r.sheetYear !== sheetYear) continue;
+    if (r.verdict === 3) o.contradictions++; // 入口・#loops?v=3 と同じく基準シート年度の行だけ
     o.onAxis++;
     o.initial += r.initial ?? 0;
     o.current += r.current ?? 0;
