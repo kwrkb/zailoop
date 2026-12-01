@@ -43,7 +43,7 @@ table.rows td.rates { font-size: 0.8rem; max-width: 220px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
 .tabs button { min-height: 36px; padding: 4px 12px; }
 .tabs button.on { border-color: var(--bar); background: var(--accent-bg); } .tabs .n { font-weight: bold; margin-left: 4px; }
-.histwrap { max-width: 720px; } .histwrap svg.hist { height: 200px; } .hist text { font-size: 4px; fill: var(--muted); } .hist text.count { fill: var(--fg); }
+.histwrap { max-width: 720px; } .histwrap svg.hist { height: 200px; } .hist text { font-size: 3.2px; fill: var(--muted); } .hist text.count { font-size: 4px; fill: var(--fg); }
 .error { color: var(--neg); }
 table.cross { width: auto; margin: 8px 0; } table.cross th, table.cross td { padding: 4px 12px; }
 table.cross button { font: inherit; background: none; border: none; color: var(--link); cursor: pointer; padding: 0; text-decoration: underline; }
