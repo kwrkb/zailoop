@@ -64,7 +64,7 @@ type Options struct {
 	TopBlocks  int                  // 詳細ページに出す支出先ブロック数（0 なら 10）
 	Log        io.Writer            // 進捗出力先
 	Now        func() time.Time     // 生成時刻（nil なら time.Now）
-	JSONRoot   string               // 機械可読 JSON を <JSONRoot>/data/v1/ に書く（空なら書かない。out の中は不可）
+	JSONRoot   string               // 機械可読 JSON を <JSONRoot>/data/v1/ に書く（空なら書かない。<JSONRoot>/data/v1 が out の中は不可）
 }
 
 // Stats は Build の結果。
@@ -108,10 +108,12 @@ func BuildMulti(src MultiSource, out string, opt Options) (Stats, error) {
 	var ib *indexBuilder
 	var ex *jsonExporter
 	if opt.JSONRoot != "" {
-		if inside, err := within(out, opt.JSONRoot); err != nil {
+		// 判定は実際に書く <JSONRoot>/data/v1 で行う（JSONRoot が out の祖先でも、data/v1 が out の中に入ることがある）
+		dest := filepath.Join(opt.JSONRoot, jsonDir)
+		if inside, err := within(out, dest); err != nil {
 			return Stats{}, err
 		} else if inside {
-			return Stats{}, fmt.Errorf("JSON の出力先 %s は静的サイトの出力先 %s の外にしてください（静的サイトには JSON を置かない）", opt.JSONRoot, out)
+			return Stats{}, fmt.Errorf("JSON の出力先 %s は静的サイトの出力先 %s の外にしてください（静的サイトには JSON を置かない）", dest, out)
 		}
 		var err error
 		if ex, err = newJSONExporter(opt.JSONRoot, now.Format(time.RFC3339), known); err != nil {

@@ -347,6 +347,15 @@ func TestBuildRejectsJSONInsideSite(t *testing.T) {
 	if _, err := Build(src, out, Options{JSONRoot: out + "-json"}); err != nil {
 		t.Errorf("a sibling directory should be accepted: %v", err)
 	}
+	// --out data --json-out . のように、JSONRoot は out の外でも <JSONRoot>/data/v1 が out の中に入る場合も止める
+	parent := t.TempDir()
+	siteOut := filepath.Join(parent, "data")
+	if _, err := Build(src, siteOut, Options{JSONRoot: parent}); err == nil {
+		t.Errorf("JSONRoot %s whose data/v1 falls inside the site %s should be rejected", parent, siteOut)
+	}
+	if _, err := os.Stat(filepath.Join(parent, jsonDir)); err == nil {
+		t.Errorf("JSON should not be written when the destination is rejected")
+	}
 }
 
 var updateFixture = flag.Bool("update-mcp-fixture", false, "mcp/test/fixtures/data/v1 を testdata から書き直す")
