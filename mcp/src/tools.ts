@@ -1,0 +1,249 @@
+// 3 つのツールの中身。MCP の SDK に依存しない純粋な関数にして、node --test で確かめる。
+// 返すのは data/v1/ の値の抜き出しと並べ替えだけで、金額の計算や判定はしない。
+
+import { Cache, normalize, type Code, type Index, type IndexRow, type Meta, type Project, type Search, type SearchRow } from "./data.ts";
+
+export const MAX_LIMIT = 20;
+export const DEFAULT_LIMIT = 10;
+export const MAX_TERMS = 5;
+const EXCERPT = 160;
+
+/** すべての応答に付ける出典と注記（VISION 設計判断 15）。 */
+export interface Provenance {
+  attribution: string;
+  disclaimer: string;
+  generated: string;
+  /** データの範囲（結合したレビューシートの年度と元の CSV）。事業ごとの CSV のファイル名は get_project / get_lifecycle の sources */
+  data: { sheetYears: number[]; source: string };
+  howToCite: string;
+}
+
+export function provenance(meta: Meta): Provenance {
+  return {
+    attribution: meta.attribution,
+    disclaimer: meta.disclaimer,
+    generated: meta.generated,
+    data: {
+      sheetYears: meta.sheetYears,
+      source: `行政事業レビュー見える化サイトが配布するレビューシート CSV（${meta.sheetYears.join("・")} 年度）。事業ごとの年度と CSV のファイル名は get_project / get_lifecycle の sources にある`,
+    },
+    howToCite:
+      "引用するときは attribution（出典）と、事業の url（詳細ページ）を添えてください。兆候・ループ検証は調べる入口で、不正や無駄の判定ではありません。",
+  };
+}
+
+function labels(codes: string[], defs: Code[]): { code: string; label: string }[] {
+  return codes.map((c) => ({ code: c, label: defs.find((d) => d.code === c)?.label ?? c }));
+}
+
+// ---- search_projects ----
+
+export interface SearchArgs {
+  query: string;
+  ministry?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface SearchHit {
+  id: string;
+  name: string;
+  ministry: string;
+  bureau: string;
+  sheetYear: number;
+  actualFY: number;
+  initial: number | null;
+  matchedIn: string[];
+  purposeExcerpt: string;
+  url: string;
+}
+
+export interface SearchResult extends Provenance {
+  query: string;
+  terms: string[];
+  ministry: string | null;
+  total: number;
+  offset: number;
+  limit: number;
+  nextOffset: number | null;
+  results: SearchHit[];
+  note: string;
+}
+
+interface Prepared {
+  row: SearchRow;
+  fields: [string, string][]; // [欄の名前, 正規化した文字列]
+}
+
+const prepared = new WeakMap<Search, Prepared[]>();
+
+function prepare(search: Search): Prepared[] {
+  let p = prepared.get(search);
+  if (!p) {
+    p = search.rows.map((row) => ({
+      row,
+      fields: [
+        ["name", normalize(row.names.join(" "))],
+        ["ministry", normalize(row.ministry)],
+        ["bureau", normalize(row.bureau)],
+        ["purpose", normalize(row.purpose)],
+        ["summary", normalize(row.summary)],
+      ],
+    }));
+    prepared.set(search, p);
+  }
+  return p;
+}
+
+/** 検索語を空白で区切り、正規化する。重複と空は除き、最大 MAX_TERMS 語。 */
+export function terms(query: string): string[] {
+  const out: string[] = [];
+  for (const t of query.normalize("NFKC").split(/\s+/)) {
+    const n = normalize(t);
+    if (n && !out.includes(n)) out.push(n);
+  }
+  return out.slice(0, MAX_TERMS);
+}
+
+export async function searchProjects(cache: Cache, args: SearchArgs): Promise<SearchResult> {
+  const [meta, index, search] = await Promise.all([cache.must<Meta>("meta.json"), cache.must<Index>("index.json"), cache.must<Search>("search.json")]);
+  const ts = terms(args.query);
+  const ministry = args.ministry ? normalize(args.ministry) : "";
+  const limit = Math.min(Math.max(args.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
+  const offset = Math.max(args.offset ?? 0, 0);
+  const rows = new Map<string, IndexRow>(index.rows.map((r) => [r.id, r]));
+  const hits: { p: Prepared; rank: number; matched: string[] }[] = [];
+  for (const p of prepare(search)) {
+    if (ministry && !p.fields[1][1].includes(ministry)) continue;
+    const matched = new Set<string>();
+    let all = true;
+    let inName = 0;
+    for (const t of ts) {
+      let found = false;
+      for (const [name, text] of p.fields) {
+        if (text.includes(t)) {
+          matched.add(name);
+          found = true;
+          if (name === "name") inName++;
+        }
+      }
+      if (!found) {
+        all = false;
+        break;
+      }
+    }
+    if (!all || ts.length === 0) continue;
+    // 事業名にすべての語がある事業を先に、次に事業名に一部の語がある事業、残りは目的・概要などだけで一致
+    const rank = inName === ts.length ? 0 : inName > 0 ? 1 : 2;
+    hits.push({ p, rank, matched: [...matched] });
+  }
+  hits.sort((a, b) => a.rank - b.rank || Number(a.p.row.id) - Number(b.p.row.id));
+  const page = hits.slice(offset, offset + limit);
+  return {
+    ...provenance(meta),
+    query: args.query,
+    terms: ts,
+    ministry: args.ministry ?? null,
+    total: hits.length,
+    offset,
+    limit,
+    nextOffset: offset + limit < hits.length ? offset + limit : null,
+    results: page.map(({ p, matched }) => {
+      const r = rows.get(p.row.id);
+      return {
+        id: p.row.id,
+        name: r?.name ?? p.row.names[0] ?? "",
+        ministry: p.row.ministry,
+        bureau: p.row.bureau,
+        sheetYear: r?.sheetYear ?? 0,
+        actualFY: r?.actualFY ?? 0,
+        initial: r?.initial ?? null,
+        matchedIn: matched,
+        purposeExcerpt: p.row.purpose.length > EXCERPT ? p.row.purpose.slice(0, EXCERPT) + "…" : p.row.purpose,
+        url: r?.url ?? meta.detailURL.replace("{id}", p.row.id),
+      };
+    }),
+    note:
+      "語はすべて含む事業だけを返す（AND）。事業名・府省庁・局・目的・概要の文字列一致で、意味の近さは見ない。initial は actualFY（執行が確定した最新の予算年度）の当初予算（円）。詳しくは get_project / get_lifecycle を使う。",
+  };
+}
+
+// ---- get_project / get_lifecycle ----
+
+export class NotFoundError extends Error {}
+
+async function loadProject(cache: Cache, id: string): Promise<{ meta: Meta; p: Project }> {
+  const meta = await cache.must<Meta>("meta.json");
+  const p = await cache.project(id);
+  if (!p) {
+    const ys = meta.sheetYears;
+    throw new NotFoundError(`予算事業ID ${id} はデータにありません（対象: ${ys[0]}〜${ys[ys.length - 1]} 年度のレビューシート）。search_projects で探してください。`);
+  }
+  return { meta, p };
+}
+
+/** 長い配列は先頭だけ返し、省いた件数を書く（応答の大きさの上限）。 */
+export const MAX_ITEMS = 30;
+function cap<T>(xs: T[] | undefined, what: string, omitted: string[]): T[] {
+  const a = xs ?? [];
+  if (a.length > MAX_ITEMS) {
+    omitted.push(`${what}: 先頭 ${MAX_ITEMS} 件だけ（全 ${a.length} 件。残りは詳細ページ）`);
+    return a.slice(0, MAX_ITEMS);
+  }
+  return a;
+}
+
+export async function getProject(cache: Cache, id: string) {
+  const { meta, p } = await loadProject(cache, id);
+  const omitted: string[] = [];
+  const latest = { ...p.latest } as Record<string, unknown>;
+  for (const k of ["payees", "related", "obligations"]) {
+    latest[k] = cap(latest[k] as unknown[] | undefined, `latest.${k}`, omitted);
+  }
+  const ev = latest.evaluation as Record<string, unknown> | undefined;
+  if (ev) latest.evaluation = { ...ev, outcomes: cap(ev.outcomes as unknown[] | undefined, "latest.evaluation.outcomes", omitted) };
+  return {
+    ...provenance(meta),
+    id: p.id,
+    url: p.url,
+    sourceSummary: p.sourceSummary,
+    sources: p.sources,
+    sheetYears: p.sheetYears,
+    names: p.names,
+    project: p.project,
+    latest,
+    // 金額がすべて 0 の事業で、古いシートにだけ書かれた親事業（どの年度のシートの記載かを添える。推定はしない）
+    pastParents: cap(p.pastParents, "pastParents", omitted),
+    prevLoop: p.prevLoop,
+    signals: labels(p.signals, meta.signals),
+    notes: p.notes,
+    omitted,
+    readingNotes: meta.cautions,
+  };
+}
+
+export async function getLifecycle(cache: Cache, id: string, sheetYear?: number) {
+  const { meta, p } = await loadProject(cache, id);
+  const loops = sheetYear === undefined ? p.loops : p.loops.filter((l) => l.sheetYear === sheetYear);
+  if (sheetYear !== undefined && loops.length === 0) {
+    throw new NotFoundError(`予算事業ID ${id} には ${sheetYear} 年度のシートがありません（ある年度: ${p.sheetYears.join(", ")}）。`);
+  }
+  return {
+    ...provenance(meta),
+    id: p.id,
+    url: p.url,
+    name: p.project.name,
+    ministry: p.project.ministry,
+    sourceSummary: p.sourceSummary,
+    sources: p.sources,
+    sheetYears: p.sheetYears,
+    names: p.names,
+    years: p.years,
+    loops: loops.map((l) => ({ ...l, signals: labels(l.signals, meta.signals) })),
+    prevLoop: p.prevLoop,
+    verdicts: meta.verdicts,
+    states: meta.states,
+    notes: p.notes,
+    readingNotes: meta.cautions,
+  };
+}

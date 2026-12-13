@@ -4,7 +4,8 @@
 //	out/list.html       JS なしの全事業リンク一覧
 //	out/p/<ID>.html     事業詳細（JS なし）
 //	out/assets/         style.css, app.js
-//	out/data/v1/        機械可読 JSON（Options.JSON のとき。export.go）
+//
+// 機械可読 JSON（export.go）は Options.JSONRoot を指定したときだけ、<JSONRoot>/data/v1/ に書く（out の外。VISION 13）。
 //
 // フロント（assets/app.js）は web/ の TypeScript から生成する。再生成は次で行う（go build からは呼ばれない）:
 //
@@ -19,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/kwrkb/zailoop/internal/lifecycle"
@@ -62,7 +64,7 @@ type Options struct {
 	TopBlocks  int                  // 詳細ページに出す支出先ブロック数（0 なら 10）
 	Log        io.Writer            // 進捗出力先
 	Now        func() time.Time     // 生成時刻（nil なら time.Now）
-	JSON       bool                 // 機械可読 JSON（data/v1/）も書く
+	JSONRoot   string               // 機械可読 JSON を <JSONRoot>/data/v1/ に書く（空なら書かない。<JSONRoot>/data/v1 が out の中は不可）
 }
 
 // Stats は Build の結果。
@@ -105,9 +107,16 @@ func BuildMulti(src MultiSource, out string, opt Options) (Stats, error) {
 	var st Stats
 	var ib *indexBuilder
 	var ex *jsonExporter
-	if opt.JSON {
+	if opt.JSONRoot != "" {
+		// 判定は実際に書く <JSONRoot>/data/v1 で行う（JSONRoot が out の祖先でも、data/v1 が out の中に入ることがある）
+		dest := filepath.Join(opt.JSONRoot, jsonDir)
+		if inside, err := within(out, dest); err != nil {
+			return Stats{}, err
+		} else if inside {
+			return Stats{}, fmt.Errorf("JSON の出力先 %s は静的サイトの出力先 %s の外にしてください（静的サイトには JSON を置かない）", dest, out)
+		}
 		var err error
-		if ex, err = newJSONExporter(out, now.Format(time.RFC3339), known); err != nil {
+		if ex, err = newJSONExporter(opt.JSONRoot, now.Format(time.RFC3339), known); err != nil {
 			return Stats{}, err
 		}
 	}
@@ -186,6 +195,23 @@ func BuildMulti(src MultiSource, out string, opt Options) (Stats, error) {
 	st.Bytes += n
 	st.Elapsed = time.Since(start)
 	return st, nil
+}
+
+// within は path が dir と同じか、dir の中にあるか。
+func within(dir, path string) (bool, error) {
+	d, err := filepath.Abs(dir)
+	if err != nil {
+		return false, err
+	}
+	p, err := filepath.Abs(path)
+	if err != nil {
+		return false, err
+	}
+	rel, err := filepath.Rel(d, p)
+	if err != nil {
+		return false, nil
+	}
+	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))), nil
 }
 
 // writeFile は一時ファイルに書いて成功時だけ置き換える。

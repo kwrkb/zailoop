@@ -1,16 +1,16 @@
 # 機械可読 JSON（v1）
 
-`zailoop build --json` は、HTML と同じ実行・同じ値から機械可読な JSON も書き出す。判定（兆候・ループ検証）は HTML と同じ `internal/lifecycle` の結果をそのまま入れ、JSON の側では判定し直さない。実装は `internal/site/export.go`。
+`zailoop build --json-out <dir>` は、HTML と同じ実行・同じ値から機械可読な JSON も `<dir>/data/v1/` に書き出す。静的サイトには JSON を置かない（VISION 設計判断 13）ので、`<dir>` は `--out` の外にする（中を指定すると build が止まる）。読むのは読み取り専用の MCP（`mcp/`、設計判断 15）。判定（兆候・ループ検証）は HTML と同じ `internal/lifecycle` の結果をそのまま入れ、JSON の側では判定し直さない。実装は `internal/site/export.go`。
 
 index.html に埋め込んでいる一覧 JSON（キーが `n`, `rq` などの短いもの）はフロント専用で、ここで定める約束事には含めない。
 
 ## ファイル
 
 ```
-<out>/data/v1/meta.json       付帯情報（出典・注記・コードの定義・閾値・読み方の注意）
-<out>/data/v1/index.json      全事業の一覧（1 事業 1 行、最新シート基準）
-<out>/data/v1/search.json     全文検索用（事業名〔変わった事業は古い名前も〕・府省庁・局・目的・概要）
-<out>/data/v1/p/<ID>.json     事業ごとの詳細（年度ごとの推移・ループ・最新シートの各段階）
+<dir>/data/v1/meta.json       付帯情報（出典・注記・コードの定義・閾値・読み方の注意）
+<dir>/data/v1/index.json      全事業の一覧（1 事業 1 行、最新シート基準）
+<dir>/data/v1/search.json     全文検索用（事業名〔変わった事業は古い名前も〕・府省庁・局・目的・概要）
+<dir>/data/v1/p/<ID>.json     事業ごとの詳細（年度ごとの推移・ループ・最新シートの各段階）
 ```
 
 - どのファイルも先頭に `schema`（`zailoop.v1.meta` / `.index` / `.search` / `.project`）、`generated`（RFC 3339）、`attribution`（`render.Attribution`）、`disclaimer`（`render.Disclaimer`）を持つ。1 ファイルだけ渡されても、出典と注記が落ちないようにするため
@@ -36,7 +36,7 @@ index.html に埋め込んでいる一覧 JSON（キーが `n`, `rq` などの�
 
 ## index.json の行
 
-`id`, `name`, `ministry`, `bureau`, `category`, `sheetYear`, `sheetYears`, `actualFY`、FY `actualFY` の `request` / `initial` / `supplementary` / `current` / `executed` / `execRate` / `execState` / `carriedOut` / `unused` / `unusedDiff` / `unusedState`、最新シートの `reflection`（反映状況）・`reflected`・`nextInitial`・`nextRequest`、`initialByFY`（最新シートにある予算年度ごとの当初予算）、`prevLoop`（下記）、`signals`、`renamed`、`path`（`data/v1/p/<ID>.json`）、`url`（公開サイトの詳細ページ）。
+`id`, `name`, `ministry`, `bureau`, `category`, `sheetYear`, `sheetYears`, `actualFY`、FY `actualFY` の `request` / `initial` / `supplementary` / `current` / `executed` / `execRate` / `execState` / `carriedOut` / `unused` / `unusedDiff` / `unusedState`、最新シートの `reflection`（反映状況）・`reflected`・`nextInitial`・`nextRequest`、`initialByFY`（最新シートにある予算年度ごとの当初予算）、`prevLoop`（下記）、`signals`、`renamed`、`path`（`<dir>` から見た `data/v1/p/<ID>.json`）、`url`（公開サイトの詳細ページ）。
 
 `prevLoop` は一覧のループ検証の元になったループで、`{sheetYear, reflection, initial, nextInitial, verdict}`。最新シートの 1 年前のシート S の反映状況と、FY S → FY S+1 の当初予算を判定と一緒に持つ（行の `reflection` は最新シートのもので、判定の根拠ではない）。1 年前のシートがない事業は `null`。最新シートの年度は事業によって違う（3 年結合の実データで 2026 年度 5,826・2025 年度 474・2024 年度 432 事業）ので、判定を数えるときは `prevLoop.sheetYear` を揃える。
 

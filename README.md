@@ -24,7 +24,7 @@ go build ./cmd/zailoop
 ./zailoop show 884 --years 2024,2025,2026 # 複数年度を結合し、推移とループ検証（評価・反映 → 翌年の成立）を表示
 ./zailoop show 884 --sources         # 元にした CSV のファイル名も一覧する
 ./zailoop build --years 2024,2025,2026 --out site
-./zailoop build --years 2024,2025,2026 --out site --json # 機械可読 JSON（site/data/v1/）も書く。仕様は docs/json-v1.md
+./zailoop build --years 2024,2025,2026 --out site --json-out mcp/public # 機械可読 JSON（mcp/public/data/v1/）も書く。仕様は docs/json-v1.md
 ./zailoop fetch --year 2026 --refresh # 配布元が CSV を更新したときだけ。15 ファイルを取り直し、変わったものを差し替える
 ```
 
@@ -50,6 +50,27 @@ printf '/ /index.html 200\n' > site/_redirects   # build は既存ファイル�
 npx wrangler login                                # 初回だけ
 npx wrangler deploy                               # https://zailoop.kwrkb.workers.dev
 ```
+
+## 読み取り専用 MCP（試作）
+
+LLM のクライアント（ChatGPT・Claude など）から、予算事業を探し、年度ごとの推移と出典を確かめるための MCP サーバです（`mcp/`）。静的サイトとは別の Worker で、同じ build で書き出した JSON を静的アセットとして持ち、それを返すだけです。CSV の読み込み・再計算・判定のやり直しはせず、配布サイトにもアクセスしません。まだ試作で、一般には公開していません。
+
+| ツール | 入力 | 返すもの |
+|---|---|---|
+| `search_projects` | 語（空白で区切ると AND）、府省庁（任意）、件数（最大 20）・何件目から | 事業名・府省庁・局・目的・概要の文字列一致で見つけた事業の ID・事業名・府省庁・当初予算・詳細ページの URL |
+| `get_project` | 予算事業ID | 最新のシートの ①要求〜⑥反映、目的・概要、支出先の上位、関連事業、兆候、元にした CSV |
+| `get_lifecycle` | 予算事業ID、シートの年度（任意） | 予算年度ごとの推移と、各シートの評価・反映が翌年度の当初予算にどうつながったか（ループ検証） |
+
+```sh
+./zailoop build --years 2024,2025,2026 --out site --json-out mcp/public   # JSON は静的サイトの外に書く
+cd mcp && npm install && npm run verify   # 型検査・テスト（テストは testdata の抜粋だけを読む）
+npx wrangler dev                          # http://localhost:8787/mcp を MCP Inspector などでつなぐ
+npx wrangler deploy                       # 別名の Worker（zailoop-mcp）として。静的サイトの deploy とは別
+```
+
+- データの鮮度: 応答の `generated` が JSON を書き出した時刻です。データは人が `fetch` → `build` → deploy したときだけ新しくなります。静的サイトと MCP を別々に deploy すると、古いほうのデータを返すことがあります。
+- 制約: 検索は文字列の一致だけで、意味の近さは見ません。全件の集計や金額の合算はしません。応答の大きさには上限があり、長い一覧は先頭だけを返します（残りは詳細ページ）。
+- 非公式: すべての応答に出典と注記を入れています。兆候とループ検証は調べる事業を絞り込む入口で、不正や無駄の判定ではありません。LLM が回答で言い換えることは防げないので、引用するときは応答の出典と詳細ページの URL を添えてください。
 
 ## データ出典
 

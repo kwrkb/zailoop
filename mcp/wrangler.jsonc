@@ -1,0 +1,17 @@
+// zailoop の読み取り専用 MCP（試作。VISION 設計判断 15）。静的サイト（../wrangler.jsonc）とは別の Worker。
+// データは同じ build の JSON を public/data/v1/ に置いて、静的アセットとして持つ:
+//   (リポジトリのルートで) ./zailoop build --years 2024,2025,2026 --out site --json-out mcp/public
+//   (mcp/ で) npx wrangler deploy
+// run_worker_first で静的アセットを直接は配らず、Worker が ASSETS から読むだけにする（/mcp 以外は 404）。
+{
+  "name": "zailoop-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-27",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "observability": { "enabled": true }
+}
