@@ -4,6 +4,7 @@
 //	out/list.html       JS なしの全事業リンク一覧
 //	out/p/<ID>.html     事業詳細（JS なし）
 //	out/assets/         style.css, app.js
+//	out/data/v1/        機械可読 JSON（Options.JSON のとき。export.go）
 //
 // フロント（assets/app.js）は web/ の TypeScript から生成する。再生成は次で行う（go build からは呼ばれない）:
 //
@@ -61,6 +62,7 @@ type Options struct {
 	TopBlocks  int                  // 詳細ページに出す支出先ブロック数（0 なら 10）
 	Log        io.Writer            // 進捗出力先
 	Now        func() time.Time     // 生成時刻（nil なら time.Now）
+	JSON       bool                 // 機械可読 JSON（data/v1/）も書く
 }
 
 // Stats は Build の結果。
@@ -86,7 +88,8 @@ func BuildMulti(src MultiSource, out string, opt Options) (Stats, error) {
 	if opt.Now == nil {
 		opt.Now = time.Now
 	}
-	generated := opt.Now().Format("2006-01-02 15:04 MST")
+	now := opt.Now()
+	generated := now.Format("2006-01-02 15:04 MST")
 	for _, d := range []string{filepath.Join(out, "p"), filepath.Join(out, "assets")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return Stats{}, err
@@ -101,6 +104,13 @@ func BuildMulti(src MultiSource, out string, opt Options) (Stats, error) {
 	}
 	var st Stats
 	var ib *indexBuilder
+	var ex *jsonExporter
+	if opt.JSON {
+		var err error
+		if ex, err = newJSONExporter(out, now.Format(time.RFC3339), known); err != nil {
+			return Stats{}, err
+		}
+	}
 	sheetYear, actualYear := opt.Year, 0
 	err := src.Each(func(sheets []*rs.Sheet) error {
 		tl := lifecycle.Track(sheets, opt.Thresholds)
@@ -132,6 +142,11 @@ func BuildMulti(src MultiSource, out string, opt Options) (Stats, error) {
 			return err
 		}
 		st.Bytes += n
+		if ex != nil {
+			if err := ex.add(tl, sm); err != nil {
+				return err
+			}
+		}
 		st.Projects++
 		ib.add(sm)
 		if opt.Log != nil && st.Projects%1000 == 0 {
@@ -156,6 +171,13 @@ func BuildMulti(src MultiSource, out string, opt Options) (Stats, error) {
 			return st, err
 		}
 		st.Bytes += n
+	}
+	if ex != nil {
+		n, err := ex.finish(sheetYear, opt.Thresholds.WithDefaults())
+		st.Bytes += n
+		if err != nil {
+			return st, err
+		}
 	}
 	n, err := copyAssets(filepath.Join(out, "assets"))
 	if err != nil {

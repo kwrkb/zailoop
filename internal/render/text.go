@@ -25,6 +25,9 @@ const Disclaimer = "zailoop は非公式のツールで、国や府省庁が作�
 // Repo はソースコードの置き場所。サイトのフッターと CLI の使い方に出す。
 const Repo = "https://github.com/kwrkb/zailoop"
 
+// SiteURL は公開中のサイト（末尾の / つき）。機械可読 JSON に事業の詳細ページの URL を入れるのに使う。
+const SiteURL = "https://zailoop.kwrkb.workers.dev/"
+
 // SourceSummary は元になった CSV 群の 1 行要約。CLI と HTML で同じ文言を使う。
 // 例: 「2024年度・2025年度の配布 CSV（表 1-2, 1-5, 2-1）」。ファイルの記録が無ければ空文字列。
 func SourceSummary(sources []rs.Source) string {

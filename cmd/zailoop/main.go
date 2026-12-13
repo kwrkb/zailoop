@@ -38,7 +38,7 @@ const usage = `zailoop: 予算事業のライフサイクル（要求→成立�
                                                   1 事業のライフサイクルを表示する
                                                   --years で複数年度を結合し、推移とループ検証を加える
                                                   --sources で元にした CSV のファイル名も一覧する
-  zailoop build [--out site] [--year 2024 | --years 2024,2025] [--data data] [閾値オプション]
+  zailoop build [--out site] [--year 2024 | --years 2024,2025] [--data data] [--json] [閾値オプション]
                                                   全事業の静的サイトを生成する
   zailoop version                                 バージョンを表示する
     閾値: --gap-ratio 0.5 --min-exec-rate 0.5 --min-unused 1000000000
@@ -314,6 +314,7 @@ func runBuild(args []string) error {
 	year, data := commonFlags(fs)
 	years := yearsFlag(fs)
 	out := fs.String("out", "site", "出力ディレクトリ")
+	withJSON := fs.Bool("json", false, "機械可読 JSON（<out>/data/v1/）も書く。仕様は docs/json-v1.md")
 	d := lifecycle.DefaultThresholds()
 	var th lifecycle.Thresholds
 	fs.Float64Var(&th.RequestGapRatio, "gap-ratio", d.RequestGapRatio, "当初/要求 がこれ未満で「要求と成立の乖離」")
@@ -337,7 +338,7 @@ func runBuild(args []string) error {
 	if err != nil {
 		return err
 	}
-	st, err := site.BuildMulti(rs.Multi{Dirs: dirsFor(*data, ys)}, *out, site.Options{Year: ys[len(ys)-1], Thresholds: th, Log: os.Stderr})
+	st, err := site.BuildMulti(rs.Multi{Dirs: dirsFor(*data, ys)}, *out, site.Options{Year: ys[len(ys)-1], Thresholds: th, Log: os.Stderr, JSON: *withJSON})
 	if err != nil {
 		return err
 	}
