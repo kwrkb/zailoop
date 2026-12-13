@@ -114,9 +114,9 @@ func TestBuildJSONHeadAndFiles(t *testing.T) {
 	if codes["needs_review"] != "反映要確認" || codes["consistent"] != "整合" {
 		t.Errorf("verdicts = %+v", meta.Verdicts)
 	}
-	for _, v := range meta.Verdicts {
-		if strings.Contains(v.Code, "contradict") {
-			t.Errorf("verdict code should not read as a contradiction: %q", v.Code)
+	for _, c := range append(meta.Verdicts, meta.Signals...) {
+		if strings.Contains(c.Code, "contradict") {
+			t.Errorf("code should not read as a contradiction: %q", c.Code)
 		}
 	}
 }

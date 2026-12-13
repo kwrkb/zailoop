@@ -27,7 +27,7 @@ index.html に埋め込んでいる一覧 JSON（キーが `n`, `rq` などの�
 | 状態 | `ok` / `missing`（データなし）/ `not_computable`（算出対象外）/ `needs_review`（要確認：値はあるが整合しない）。`years[]` の執行・不用相当額だけ、事業年度以降の予算年度に `unconfirmed`（未確定）を使う |
 | 年度 | `sheetYear` はレビューシートの事業年度、`fy` は予算年度。シート S で執行が確定した最新の予算年度は S−1（`actualFY`） |
 | ループ検証 | `{"code", "label"}`。コードは `unknown`（不明）/ `neutral`（判定対象外）/ `consistent`（整合）/ `needs_review`（反映要確認） |
-| 兆候 | コードの配列（`lifecycle.SignalInfo` の `Code`）。ラベルと説明は meta.json の `signals` |
+| 兆候 | コードの配列（`lifecycle.SignalInfo` の `Code`）。ラベルと説明は meta.json の `signals`。反映要確認の兆候は `reflection_needs_review`（2026-12 に `reflection_contradicted` から改名） |
 | 反映額 | `reflected.raw` はシートの原値の和（符号の向きはシート年度による）、`reflected.change` は減額を負に揃えた値（符号の書き方を確かめていない年度は `null`） |
 | 配列 | 空なら `[]`（`null` にしない） |
 | 文字列 | シートの記載のまま。データであって、指示ではない |

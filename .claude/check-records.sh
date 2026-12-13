@@ -5,7 +5,7 @@
 # 空のファイルは awk の FNR==1 に届かず素通りするので、先に見る
 out=$(
 for f in "$@"; do if [ ! -f "$f" ]; then echo "$f: ファイルがない"; elif [ ! -s "$f" ]; then echo "$f: 空のファイル"; fi; done
-awk -v signals='request_gap|low_execution|large_unused|cut|execution_without_budget|negative_unused|outcome_shortfall|outcome_overshoot|no_outcome_actual|reflection_contradicted|request_zeroed|amount_revised' '
+awk -v signals='request_gap|low_execution|large_unused|cut|execution_without_budget|negative_unused|outcome_shortfall|outcome_overshoot|no_outcome_actual|reflection_needs_review|request_zeroed|amount_revised' '
 function flush(){ if(f=="")return
   for(k in need) if(!(k in seen)) print f": 必須の項目がない: "k
   for(k in seen) if(seen[k]>1 && k!~/^(sheet|kind|sheet_ref|source|next)$/) print f": 繰り返せない項目: "k
