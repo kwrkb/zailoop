@@ -29,6 +29,7 @@
 - `src/index.ts` 入口（`agents/mcp/server` の `createMcpHandler`、リクエストごとにサーバを作る stateless 方式）、`src/server.ts` ツールの登録と入力の検証（zod）、`src/tools.ts` ツールの中身（SDK に依存しない）、`src/data.ts` JSON の型と読み込み（meta / index / search は isolate 内で使い回す）
 - テストは `node --test`。`test/tools.test.ts` は中身、`test/protocol.test.ts` は同じ handler に JSON-RPC を投げる。読むのは `test/fixtures/data/v1/`（testdata から Go の `TestMCPFixture` で作り、古ければ Go のテストが落ちる）
 - 3 年結合の実データ（Node で計測）: 検索は初回 約 340ms（JSON の読み込みと前処理）、2 回目から 13〜28ms、詳細・推移は数 ms、ヒープ 約 86MB
+- Workers で実測（2026-12-13、`wrangler tail` の cpuTime）: isolate で最初の検索は 152〜261ms、2 回目からの検索は 8〜25ms、詳細・推移は 4〜31ms。29 回すべて outcome ok（CPU 上限の超過で止められたものは 0）。Worker の起動は 122ms
 
 ## 複数年度（rs.Multi / lifecycle.Track）
 
