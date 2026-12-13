@@ -24,6 +24,7 @@ go build ./cmd/zailoop
 ./zailoop show 884 --years 2024,2025,2026 # 複数年度を結合し、推移とループ検証（評価・反映 → 翌年の成立）を表示
 ./zailoop show 884 --sources         # 元にした CSV のファイル名も一覧する
 ./zailoop build --years 2024,2025,2026 --out site
+./zailoop build --years 2024,2025,2026 --out site --json # 機械可読 JSON（site/data/v1/）も書く。仕様は docs/json-v1.md
 ./zailoop fetch --year 2026 --refresh # 配布元が CSV を更新したときだけ。15 ファイルを取り直し、変わったものを差し替える
 ```
 

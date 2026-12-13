@@ -20,6 +20,7 @@
 - `site/terms.html` 用語の説明（`internal/site/terms.go`）
 - `site/` は出力先を消さずに上書きする（`_redirects` を残すため）。公開手順は README と `wrangler.jsonc` のコメント
 - 一覧 JSON のキーは `internal/site/index.go` の `Row`、デコードは `web/src/data.ts`
+- `build --json` で `site/data/v1/`（meta / index / search / p/<ID>.json）も書く。外部向けの型と詰め替えは `internal/site/export.go`、仕様は `docs/json-v1.md`。公開サイトの URL は `render.SiteURL`。既定では書かない（3 年結合で約 6,700 ファイル・約 100MB 増える）
 - 当初予算が 0 で補正予算がある事業は、JSON の `sp`（補正、0 以外のときだけ）を一覧の当初セルに「補正 ○円」と添え、詳細の要点にも 1 文足す
 
 ## 複数年度（rs.Multi / lifecycle.Track）

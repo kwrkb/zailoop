@@ -121,6 +121,15 @@
   function normalize(s) {
     return s.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
   }
+  var RENAMED_SIGNALS = { reflection_contradicted: "reflection_needs_review" };
+  function parseSignalParam(v) {
+    const out = [];
+    for (const c of (v ?? "").split(",").filter(Boolean)) {
+      const code = RENAMED_SIGNALS[c] ?? c;
+      if (!out.includes(code)) out.push(code);
+    }
+    return out;
+  }
   function applyFilter(rows, f) {
     const q = f.q ? normalize(f.q) : "";
     const sigs = f.signals ?? [];
@@ -513,7 +522,7 @@
     }
   }
   function renderGaps(root, rows, meta, params, update) {
-    const selected = (params.get("sig") ?? "").split(",").filter(Boolean);
+    const selected = parseSignalParam(params.get("sig"));
     const mode = params.get("mode") === "and" ? "and" : "or";
     const m = params.get("m") ?? "";
     const q = params.get("q") ?? "";

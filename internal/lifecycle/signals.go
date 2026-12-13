@@ -112,7 +112,7 @@ var SignalInfo = []SignalDesc{
 	{SignalOutcomeShortfall, "outcome_shortfall", "成果未達", "アウトカム達成率の最小値が低い（実績 0 の指標の達成率は、2026 年度シートは 0、2025 年度シートは空欄で書かれ、空欄は成果実績なしに入る）"},
 	{SignalOutcomeOvershoot, "outcome_overshoot", "成果超過", "アウトカム達成率の最大値が高すぎる"},
 	{SignalNoOutcomeActual, "no_outcome_actual", "成果実績なし", "定量的アウトカム指標があるのに確定年度の達成率がない（新規事業を除く。2025 年度シートでは実績 0 の指標の達成率も空欄で、ここに入る）"},
-	{SignalReflectionContradicted, "reflection_contradicted", "反映要確認", "前年シートの反映状況が縮減・廃止・終了予定だったのに、翌年の当初予算が増えた（事業の再編・移管などの可能性もある）"},
+	{SignalReflectionContradicted, "reflection_needs_review", "反映要確認", "前年シートの反映状況が縮減・廃止・終了予定だったのに、翌年の当初予算が増えた（事業の再編・移管などの可能性もある）"},
 	{SignalRequestZeroed, "request_zeroed", "要求ゼロ査定", "前年シートで概算要求があったのに、翌年の当初予算が 0"},
 	{SignalAmountRevised, "amount_revised", "シート間の改訂", "古いシートと新しいシートで、同じ予算年度の当初予算、または確定済みの年度の現額・執行額が変わった（当年度だった現額は 0 になった場合だけ）。組み替えや記入の訂正でも起こる"},
 }
@@ -291,7 +291,7 @@ type Evidence struct {
 //   - negative_unused: Amount=差額（負）
 //   - outcome_shortfall / outcome_overshoot: Observed=達成率の最小 / 最大（%）, Threshold
 //   - no_outcome_actual: なし
-//   - reflection_contradicted: Year=S, Text=S シートの反映状況, Base=FY S 当初, Amount=FY S+1 当初
+//   - reflection_needs_review: Year=S, Text=S シートの反映状況, Base=FY S 当初, Amount=FY S+1 当初
 //   - request_zeroed: Year=S, Base=S シートの FY S+1 概算要求, Amount=FY S+1 当初
 //   - amount_revised: Revisions=QualifyingRevisions
 func Explain(tl *Timeline, s Signal, th Thresholds) []Evidence {

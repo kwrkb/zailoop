@@ -5,6 +5,22 @@ export function normalize(s: string): string {
   return s.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 }
 
+/**
+ * 名前を変えた signal code の旧名 → 新名。URL（#gaps?sig=…）に残った旧名を読み替え、古いリンクでも同じ一覧を開けるようにする。
+ * 2026-12: reflection_contradicted → reflection_needs_review（「矛盾」と読まれる名前をやめた）
+ */
+const RENAMED_SIGNALS: Record<string, string> = { reflection_contradicted: "reflection_needs_review" };
+
+/** URL の sig パラメータ（カンマ区切り）を signal code の配列にする。旧名は新名に読み替え、重複は除く。 */
+export function parseSignalParam(v: string | null): string[] {
+  const out: string[] = [];
+  for (const c of (v ?? "").split(",").filter(Boolean)) {
+    const code = RENAMED_SIGNALS[c] ?? c;
+    if (!out.includes(code)) out.push(code);
+  }
+  return out;
+}
+
 export interface Filter {
   q?: string;
   ministry?: string;

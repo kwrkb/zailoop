@@ -1,0 +1,333 @@
+package site
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/kwrkb/zailoop/internal/lifecycle"
+	"github.com/kwrkb/zailoop/internal/render"
+	"github.com/kwrkb/zailoop/internal/rs"
+)
+
+func readJSON(t *testing.T, path string, v any) {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, v); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+}
+
+// embeddedRow は埋め込みの 1 行。過去のループ（pl）は配列で書かれ、PastLoop に戻せないので読み飛ばす。
+type embeddedRow struct {
+	Row
+	PL json.RawMessage `json:"pl,omitempty"`
+}
+
+type embedded struct {
+	Meta Meta          `json:"meta"`
+	Rows []embeddedRow `json:"rows"`
+}
+
+// embeddedPayload は index.html に埋め込んだ一覧 JSON。
+func embeddedPayload(t *testing.T, out string) embedded {
+	t.Helper()
+	b, _ := os.ReadFile(filepath.Join(out, "index.html"))
+	s := string(b)
+	const open = `<script id="zailoop-data" type="application/json">`
+	i := strings.Index(s, open) + len(open)
+	j := strings.Index(s[i:], "</script>")
+	var p embedded
+	if err := json.Unmarshal([]byte(s[i:i+j]), &p); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func eqPtr(a, b *int64) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}
+
+func buildTestdataJSON(t *testing.T, years ...int) string {
+	t.Helper()
+	out := t.TempDir()
+	var dirs []rs.Dir
+	for _, y := range years {
+		dirs = append(dirs, rs.Dir{Path: filepath.Join("..", "..", "testdata", strconv.Itoa(y)), Year: y})
+	}
+	if _, err := BuildMulti(rs.Multi{Dirs: dirs}, out, Options{
+		JSON: true,
+		Now:  func() time.Time { return time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC) },
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestBuildJSONHeadAndFiles(t *testing.T) {
+	out := buildTestdataJSON(t, 2024, 2025, 2026)
+	dir := filepath.Join(out, jsonDir)
+	files := []string{"meta.json", "index.json", "search.json"}
+	ps, _ := filepath.Glob(filepath.Join(dir, "p", "*.json"))
+	htmls, _ := filepath.Glob(filepath.Join(out, "p", "*.html"))
+	if len(ps) != len(htmls) || len(ps) == 0 {
+		t.Fatalf("p/*.json = %d, p/*.html = %d", len(ps), len(htmls))
+	}
+	for _, p := range ps {
+		files = append(files, filepath.Join("p", filepath.Base(p)))
+	}
+	for _, f := range files {
+		var h jsonHead
+		readJSON(t, filepath.Join(dir, f), &h)
+		if h.Attribution != render.Attribution || h.Disclaimer != render.Disclaimer {
+			t.Errorf("%s: attribution or disclaimer missing", f)
+		}
+		if !strings.HasPrefix(h.Schema, "zailoop.v1.") {
+			t.Errorf("%s: schema = %q", f, h.Schema)
+		}
+		if h.Generated != "2026-12-13T12:00:00Z" {
+			t.Errorf("%s: generated = %q", f, h.Generated)
+		}
+	}
+	var meta jsonMeta
+	readJSON(t, filepath.Join(dir, "meta.json"), &meta)
+	if meta.Count != len(ps) || meta.LatestSheetYear != 2026 || len(meta.SheetYears) != 3 || len(meta.Signals) != len(lifecycle.SignalInfo) {
+		t.Errorf("meta = %+v", meta)
+	}
+	if meta.Thresholds.LowExecRate != lifecycle.DefaultThresholds().LowExecRate {
+		t.Errorf("thresholds should be filled with defaults: %+v", meta.Thresholds)
+	}
+	codes := map[string]string{}
+	for _, v := range meta.Verdicts {
+		codes[v.Code] = v.Label
+	}
+	if codes["needs_review"] != "反映要確認" || codes["consistent"] != "整合" {
+		t.Errorf("verdicts = %+v", meta.Verdicts)
+	}
+	for _, c := range append(meta.Verdicts, meta.Signals...) {
+		if strings.Contains(c.Code, "contradict") {
+			t.Errorf("code should not read as a contradiction: %q", c.Code)
+		}
+	}
+}
+
+// index.json は index.html に埋め込んだ一覧と、同じ事業・同じ値・同じ判定になる。
+func TestBuildJSONIndexMatchesEmbedded(t *testing.T) {
+	out := buildTestdataJSON(t, 2024, 2025, 2026)
+	p := embeddedPayload(t, out)
+	var idx jsonIndex
+	readJSON(t, filepath.Join(out, jsonDir, "index.json"), &idx)
+	if len(idx.Rows) != len(p.Rows) {
+		t.Fatalf("rows = %d, embedded = %d", len(idx.Rows), len(p.Rows))
+	}
+	byID := map[string]jsonIndexRow{}
+	for _, r := range idx.Rows {
+		byID[r.ID] = r
+	}
+	for _, e := range p.Rows {
+		r, ok := byID[e.ID]
+		if !ok {
+			t.Errorf("index.json missing %s", e.ID)
+			continue
+		}
+		if r.Name != e.Name || r.Ministry != p.Meta.Ministries[e.Ministry] {
+			t.Errorf("%s: name/ministry = %q/%q", e.ID, r.Name, r.Ministry)
+		}
+		for name, pair := range map[string][2]*int64{
+			"request": {r.Request, e.Request}, "initial": {r.Initial, e.Initial}, "current": {r.Current, e.Current},
+			"executed": {r.Executed, e.Executed}, "carriedOut": {r.CarriedOut, e.CarriedOut},
+			"reflected.raw": {r.Reflected.Raw, e.Reflected}, "reflected.change": {r.Reflected.Change, e.ReflChange},
+			"nextInitial": {r.NextInitial, e.NextInit}, "nextRequest": {r.NextRequest, e.NextReq},
+		} {
+			if !eqPtr(pair[0], pair[1]) {
+				t.Errorf("%s: %s = %v, embedded %v", e.ID, name, pair[0], pair[1])
+			}
+		}
+		switch {
+		case r.PrevLoop == nil:
+			if e.Verdict != 0 || e.PrevRefl != 0 {
+				t.Errorf("%s: prevLoop is null but embedded verdict = %d", e.ID, e.Verdict)
+			}
+		case r.PrevLoop.Verdict.Code != verdictOf(lifecycle.LoopVerdict(e.Verdict)).Code || !eqPtr(r.PrevLoop.Initial, e.PrevInit) ||
+			(e.PrevRefl != 0 && r.PrevLoop.Reflection != p.Meta.Reflections[e.PrevRefl-1]) || r.PrevLoop.SheetYear != r.SheetYear-1:
+			t.Errorf("%s: prevLoop = %+v, embedded verdict %d", e.ID, r.PrevLoop, e.Verdict)
+		}
+		if got, want := strings.Join(r.Signals, ","), strings.Join(signalCodes(lifecycle.Signal(e.Signals)), ","); got != want {
+			t.Errorf("%s: signals = %s, embedded %s", e.ID, got, want)
+		}
+		if r.Signals == nil || r.InitialByFY == nil {
+			t.Errorf("%s: lists should be [] not null", e.ID)
+		}
+		if r.URL != render.SiteURL+"p/"+e.ID+".html" || r.Path != "data/v1/p/"+e.ID+".json" {
+			t.Errorf("%s: url/path = %s / %s", e.ID, r.URL, r.Path)
+		}
+	}
+}
+
+// p/<ID>.json の金額・判定・出典が、同じ build の詳細ページに出ている。
+func TestBuildJSONProjectMatchesHTML(t *testing.T) {
+	out := buildTestdataJSON(t, 2024, 2025, 2026)
+	ps, _ := filepath.Glob(filepath.Join(out, jsonDir, "p", "*.json"))
+	unconfirmed := 0
+	for _, f := range ps {
+		var p jsonProject
+		readJSON(t, f, &p)
+		html, err := os.ReadFile(filepath.Join(out, "p", p.ID+".html"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		page := string(html)
+		if p.SourceSummary == "" || !strings.Contains(visibleText(page), p.SourceSummary) {
+			t.Errorf("%s: source summary %q not on the page", p.ID, p.SourceSummary)
+		}
+		if p.Project.Name == "" || !strings.Contains(page, p.Project.Name) {
+			t.Errorf("%s: name %q not on the page", p.ID, p.Project.Name)
+		}
+		for _, y := range p.Years {
+			for name, v := range map[string]*int64{"initial": y.Initial, "current": y.Current, "executed": y.Executed} {
+				if v != nil && !strings.Contains(page, render.YenValue(*v)) {
+					t.Errorf("%s FY%d %s %d not on the page", p.ID, y.FY, name, *v)
+				}
+			}
+			if y.FY > y.SourceSheetYear-1 {
+				if y.ExecState != stateUnconfirmed || y.Executed != nil {
+					t.Errorf("%s FY%d (sheet %d): exec should be unconfirmed: %s %v", p.ID, y.FY, y.SourceSheetYear, y.ExecState, y.Executed)
+				}
+				unconfirmed++
+			}
+		}
+		for _, lp := range p.Loops {
+			if lp.Closed && !strings.Contains(page, lp.Verdict.Label) {
+				t.Errorf("%s: loop %d verdict %q not on the page", p.ID, lp.SheetYear, lp.Verdict.Label)
+			}
+			if !lp.Closed && (lp.NextInitial != nil || lp.Verdict.Code != "unknown") {
+				t.Errorf("%s: open loop %d should have no next initial: %+v", p.ID, lp.SheetYear, lp)
+			}
+		}
+		// 反映額: 2024 年度シートは減額を負、2025・2026 年度シートは正で書く。change は減額を負に揃えた値
+		if r := p.Latest.Reflection.Reflected; r.Raw != nil {
+			neg, known := lifecycle.ReflectedDecreaseNegative(p.Latest.SheetYear)
+			switch {
+			case !known:
+				if r.Change != nil {
+					t.Errorf("%s: change should be null for an unverified sheet year", p.ID)
+				}
+			case neg && !eqPtr(r.Change, r.Raw), !neg && (r.Change == nil || *r.Change != -*r.Raw):
+				t.Errorf("%s: reflected = %v / %v (sheet %d)", p.ID, *r.Raw, r.Change, p.Latest.SheetYear)
+			}
+		}
+	}
+	if unconfirmed == 0 {
+		t.Error("testdata should have years whose execution is not settled")
+	}
+
+	var p884 jsonProject
+	readJSON(t, filepath.Join(out, jsonDir, "p", "884.json"), &p884)
+	if len(p884.Loops) != 3 || p884.Loops[0].ReflectedGeneral == nil || *p884.Loops[0].ReflectedGeneral != -569000 ||
+		p884.Loops[1].ReflectedGeneral == nil || *p884.Loops[1].ReflectedGeneral != 7199000 {
+		t.Errorf("884 loops = %+v", p884.Loops)
+	}
+	if pl := p884.PrevLoop; pl == nil || pl.SheetYear != 2025 || pl.Reflection != "縮減" || pl.Verdict.Code != "consistent" || p884.Latest.Reflection.Status == pl.Reflection {
+		t.Errorf("884 prevLoop should carry the 2025 sheet's reflection, not the latest one: %+v", pl)
+	}
+	if p884.URL != render.SiteURL+"p/884.html" || len(p884.Sources) != 3 || p884.Sources[0].SheetYear != 2024 || len(p884.Sources[0].Files) == 0 {
+		t.Errorf("884 url/sources = %s %+v", p884.URL, p884.Sources)
+	}
+
+	// 1937 は金額欄がすべて 0。0 円は null ではなく 0、親事業 1936 は抜粋にないのでページなし
+	var p1937 jsonProject
+	readJSON(t, filepath.Join(out, jsonDir, "p", "1937.json"), &p1937)
+	if !p1937.Latest.AllZero {
+		t.Error("1937 should be all zero")
+	}
+	zero := false
+	for _, y := range p1937.Years {
+		if y.Initial != nil && *y.Initial == 0 {
+			zero = true
+		}
+	}
+	if !zero {
+		t.Errorf("1937 years should carry 0 (not null): %+v", p1937.Years)
+	}
+	for _, r := range append(p1937.Latest.Related, p1937.PastParents...) {
+		if r.ID == "1936" && r.HasPage {
+			t.Error("1936 has no page in testdata")
+		}
+	}
+
+	var search jsonSearch
+	readJSON(t, filepath.Join(out, jsonDir, "search.json"), &search)
+	for _, r := range search.Rows {
+		if r.ID == "1319" && len(r.Names) < 2 {
+			t.Errorf("1319 was renamed; search should keep old names: %+v", r.Names)
+		}
+	}
+}
+
+// 古いシートにしかない事業は、そのシートの年度で一覧に載る。欠測は null と状態で表す。
+func TestBuildJSONOlderSheetAndMissing(t *testing.T) {
+	y := func(v int64) rs.Yen { return rs.Yen{Value: v, Valid: true} }
+	only2024 := &rs.Sheet{FiscalYear: 2024, Project: rs.Project{ID: "42", Name: "旧"}, Budgets: []rs.BudgetYear{{Year: 2023, HasTotal: true, Total: rs.BudgetTotal{Initial: y(1), Current: y(1), Executed: y(1)}}}}
+	both24 := &rs.Sheet{FiscalYear: 2024, Project: rs.Project{ID: "7", Name: "両"}}
+	both25 := &rs.Sheet{FiscalYear: 2025, Project: rs.Project{ID: "7", Name: "両"}, Budgets: []rs.BudgetYear{{Year: 2024, HasTotal: true, Total: rs.BudgetTotal{Initial: y(2), Current: y(2), Executed: y(2)}}}}
+	out := t.TempDir()
+	if _, err := BuildMulti(multiSheetSource{{only2024}, {both24, both25}}, out, Options{Year: 2025, JSON: true}); err != nil {
+		t.Fatal(err)
+	}
+	var idx jsonIndex
+	readJSON(t, filepath.Join(out, jsonDir, "index.json"), &idx)
+	for _, r := range idx.Rows {
+		switch r.ID {
+		case "42":
+			if r.SheetYear != 2024 || r.ActualFY != 2023 || r.Executed == nil || *r.Executed != 1 {
+				t.Errorf("row 42 = %+v", r)
+			}
+		case "7":
+			if r.SheetYear != 2025 || r.Request != nil || r.NextRequest != nil {
+				t.Errorf("row 7 = %+v", r)
+			}
+		}
+	}
+	var p jsonProject
+	readJSON(t, filepath.Join(out, jsonDir, "p", "7.json"), &p)
+	if p.Latest.Request.State != "missing" || p.Latest.Request.Amount != nil {
+		t.Errorf("7 request = %+v", p.Latest.Request)
+	}
+	b, _ := os.ReadFile(filepath.Join(out, jsonDir, "p", "7.json"))
+	if !strings.Contains(string(b), `"amount":null`) || strings.Contains(string(b), `"signals":null`) {
+		t.Errorf("7.json should spell missing amounts as null and empty lists as []: %s", b)
+	}
+}
+
+func TestBuildJSONRejectsUnsafeYen(t *testing.T) {
+	big := rs.Yen{Value: maxSafeYen + 1, Valid: true}
+	sh := &rs.Sheet{FiscalYear: 2025, Project: rs.Project{ID: "9", Name: "大"}, Budgets: []rs.BudgetYear{{Year: 2024, HasTotal: true, Total: rs.BudgetTotal{Initial: big, Current: big, Executed: big}}}}
+	_, err := BuildMulti(multiSheetSource{{sh}}, t.TempDir(), Options{JSON: true})
+	if err == nil || !strings.Contains(err.Error(), "2^53") {
+		t.Fatalf("err = %v", err)
+	}
+	// JSON を書かないときは止めない
+	if _, err := BuildMulti(multiSheetSource{{sh}}, t.TempDir(), Options{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestBuildWithoutJSON(t *testing.T) {
+	out := t.TempDir()
+	if _, err := Build(rs.Dir{Path: filepath.Join("..", "..", "testdata", "2024"), Year: 2024}, out, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(out, "data")); !os.IsNotExist(err) {
+		t.Errorf("data/ should not be written without Options.JSON: %v", err)
+	}
+}

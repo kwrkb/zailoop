@@ -1,6 +1,6 @@
 import type { Meta, Row } from "../data.ts";
 import { h } from "../dom.ts";
-import { applyFilter, parseSort, sortRows } from "../filter.ts";
+import { applyFilter, parseSignalParam, parseSort, sortRows } from "../filter.ts";
 import { yenFull } from "../format.ts";
 import { countSignals } from "../stats.ts";
 import { visibleColumns } from "../columns.ts";
@@ -28,7 +28,7 @@ function thresholdText(code: string, meta: Meta): string {
 }
 
 export function renderGaps(root: HTMLElement, rows: Row[], meta: Meta, params: URLSearchParams, update: (p: URLSearchParams) => void) {
-  const selected = (params.get("sig") ?? "").split(",").filter(Boolean);
+  const selected = parseSignalParam(params.get("sig"));
   const mode = params.get("mode") === "and" ? "and" : "or";
   const m = params.get("m") ?? "";
   const q = params.get("q") ?? "";

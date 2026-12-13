@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalize, applyFilter, sortRows, parseSort, initialDelta } from "../src/filter.ts";
+import { normalize, applyFilter, sortRows, parseSort, initialDelta, parseSignalParam } from "../src/filter.ts";
 import type { Row } from "../src/data.ts";
 
 const row = (o: Partial<Row>): Row => ({
@@ -46,4 +46,11 @@ test("initialDelta and delta sort", () => {
   assert.equal(initialDelta(a), 20);
   assert.equal(initialDelta(c), null);
   assert.deepEqual(sortRows([c, b, a], "delta", "desc").map((r) => r.id), ["a", "b", "c"]);
+});
+
+test("parseSignalParam reads renamed codes from old links", () => {
+  assert.deepEqual(parseSignalParam(null), []);
+  assert.deepEqual(parseSignalParam("low_execution,,cut"), ["low_execution", "cut"]);
+  assert.deepEqual(parseSignalParam("reflection_contradicted"), ["reflection_needs_review"]);
+  assert.deepEqual(parseSignalParam("reflection_contradicted,reflection_needs_review"), ["reflection_needs_review"]);
 });
