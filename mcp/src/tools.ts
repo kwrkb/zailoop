@@ -212,6 +212,8 @@ export async function getProject(cache: Cache, id: string) {
     names: p.names,
     project: p.project,
     latest,
+    // 金額がすべて 0 の事業で、古いシートにだけ書かれた親事業（どの年度のシートの記載かを添える。推定はしない）
+    pastParents: cap(p.pastParents, "pastParents", omitted),
     prevLoop: p.prevLoop,
     signals: labels(p.signals, meta.signals),
     notes: p.notes,

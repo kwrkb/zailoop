@@ -94,7 +94,8 @@ export interface Project extends Head {
   years: Record<string, unknown>[];
   loops: Loop[];
   latest: Record<string, unknown> & { sheetYear: number; actualFY: number };
-  pastParents: unknown[];
+  /** 古いシートにだけ親事業として記載があるもの（sheetYear つき。VISION 設計判断 14） */
+  pastParents: { sheetYear: number; id: string; name: string; kind: string; hasPage: boolean }[];
   prevLoop: PrevLoop | null;
   signals: string[];
   notes: string[];

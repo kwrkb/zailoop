@@ -115,6 +115,22 @@ test("missing data is reported, not guessed", async () => {
   await assert.rejects(getProject(empty, "884"), DataMissingError);
 });
 
+test("get_project keeps parents recorded only in older sheets, with the sheet year", async () => {
+  // testdata には該当する事業がないので、1937（金額がすべて 0）の JSON に古いシートの親事業を足して読む
+  const base = fileStore(FIXTURE);
+  const store: Store = {
+    async get<T>(path: string): Promise<T | null> {
+      const v = await base.get<any>(path);
+      if (path === "p/1937.json" && v) v.pastParents = [{ sheetYear: 2024, id: "1936", name: "医療提供体制推進事業", kind: "親事業", hasPage: false }];
+      return v as T | null;
+    },
+  };
+  const p = await getProject(new Cache(store), "1937");
+  assert.deepEqual(p.pastParents, [{ sheetYear: 2024, id: "1936", name: "医療提供体制推進事業", kind: "親事業", hasPage: false }]);
+  const none = await getProject(cache(), "884");
+  assert.deepEqual(none.pastParents, []);
+});
+
 test("amounts keep null apart from 0", async () => {
   const l = await getLifecycle(cache(), "1937"); // 金額欄がすべて 0 の事業
   assert.ok(l.years.some((y) => y.initial === 0));

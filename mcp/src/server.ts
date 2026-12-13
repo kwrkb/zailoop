@@ -64,7 +64,7 @@ export function createServer(cache: Cache): McpServer {
     {
       title: "予算事業の詳細",
       description:
-        "1 つの予算事業について、最新のレビューシートの各段階（①要求 ②成立 ③執行 ④不用・繰越 ⑤評価 ⑥翌年度への反映）、事業の目的・概要、支出先の上位、関連事業、兆候、元にした CSV（出典）を返す。",
+        "1 つの予算事業について、最新のレビューシートの各段階（①要求 ②成立 ③執行 ④不用・繰越 ⑤評価 ⑥翌年度への反映）、事業の目的・概要、支出先の上位、関連事業（古いシートにだけ書かれた親事業は pastParents にシートの年度つきで）、兆候、元にした CSV（出典）を返す。",
       inputSchema: z.object({ id: ID }),
       annotations: READ_ONLY,
     },
