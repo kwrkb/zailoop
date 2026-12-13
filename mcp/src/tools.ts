@@ -28,7 +28,7 @@ export function provenance(meta: Meta): Provenance {
       source: `行政事業レビュー見える化サイトが配布するレビューシート CSV（${meta.sheetYears.join("・")} 年度）。事業ごとの年度と CSV のファイル名は get_project / get_lifecycle の sources にある`,
     },
     howToCite:
-      "引用するときは attribution（出典）と、事業の url（詳細ページ）を添えてください。兆候・ループ検証は調べる入口で、不正や無駄の判定ではありません。",
+      "引用するときは attribution（出典）と事業の url（詳細ページ）を添え、disclaimer は言い換えたり省いたりせず全文をそのまま添えてください（「非公式」と「国や府省庁が作成したものではない」を含む）。兆候・ループ検証は調べる入口で、不正や無駄の判定ではありません。",
   };
 }
 
@@ -53,6 +53,12 @@ export interface SearchHit {
   sheetYear: number;
   actualFY: number;
   initial: number | null;
+  current: number | null;
+  executed: number | null;
+  execRate: number | null;
+  execState: string;
+  unused: number | null;
+  signals: { code: string; label: string }[];
   matchedIn: string[];
   purposeExcerpt: string;
   url: string;
@@ -158,13 +164,19 @@ export async function searchProjects(cache: Cache, args: SearchArgs): Promise<Se
         sheetYear: r?.sheetYear ?? 0,
         actualFY: r?.actualFY ?? 0,
         initial: r?.initial ?? null,
+        current: r?.current ?? null,
+        executed: r?.executed ?? null,
+        execRate: r?.execRate ?? null,
+        execState: r?.execState ?? "missing",
+        unused: r?.unused ?? null,
+        signals: labels(r?.signals ?? [], meta.signals),
         matchedIn: matched,
         purposeExcerpt: p.row.purpose.length > EXCERPT ? p.row.purpose.slice(0, EXCERPT) + "…" : p.row.purpose,
         url: r?.url ?? meta.detailURL.replace("{id}", p.row.id),
       };
     }),
     note:
-      "語はすべて含む事業だけを返す（AND）。事業名・府省庁・局・目的・概要の文字列一致で、意味の近さは見ない。initial は actualFY（執行が確定した最新の予算年度）の当初予算（円）。詳しくは get_project / get_lifecycle を使う。",
+      "語はすべて含む事業だけを返す（AND）。事業名・府省庁・局・目的・概要の文字列一致で、意味の近さは見ない。initial・current・executed・execRate・unused は actualFY（執行が確定した最新の予算年度）の当初予算・歳出予算現額・執行額・執行率（小数）・不用相当額（円）。actualFY は事業ごとに違うことがあるので、比べるときは揃える。signals は zailoop 独自の兆候で、調べる入口。詳しくは get_project / get_lifecycle を使う。",
   };
 }
 

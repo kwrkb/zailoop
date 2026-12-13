@@ -43,6 +43,15 @@ test("search finds by name and by purpose, name matches first", async () => {
   assert.ok(hit, "884 法教育の推進 should be found");
   assert.ok(hit.matchedIn.includes("name"));
   assert.equal(hit.url, "https://zailoop.kwrkb.workers.dev/p/884.html");
+  // 一覧と同じ値（index.json）を返す。計算し直さない
+  const index = JSON.parse(await readFile(join(FIXTURE, "index.json"), "utf8"));
+  const row = index.rows.find((x: any) => x.id === "884");
+  assert.equal(hit.current, row.current);
+  assert.equal(hit.executed, row.executed);
+  assert.equal(hit.execRate, row.execRate);
+  assert.equal(hit.unused, row.unused);
+  assert.deepEqual(hit.signals.map((s) => s.code), row.signals);
+  for (const s of hit.signals) assert.ok(s.label && s.label !== s.code);
   assert.equal(r.results[0].matchedIn.includes("name"), true);
 });
 
