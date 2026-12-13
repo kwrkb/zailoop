@@ -51,7 +51,9 @@ export interface IndexRow {
   initial: number | null;
   current: number | null;
   executed: number | null;
+  execRate: number | null;
   execState: string;
+  unused: number | null;
   reflection: string;
   initialByFY: { fy: number; amount: number | null }[];
   prevLoop: PrevLoop | null;

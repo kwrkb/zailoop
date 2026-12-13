@@ -52,6 +52,7 @@ test("initialize carries instructions that say the marks are not verdicts", asyn
   const r = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "0" } });
   assert.match(r.result.instructions, /不正・無駄・府省庁の評価を表すものではありません/);
   assert.match(r.result.instructions, /attribution/);
+  assert.match(r.result.instructions, /disclaimer は言い換えたり省いたりせず全文をそのまま/);
 });
 
 test("tool results carry attribution, disclaimer and the detail URL", async () => {
@@ -60,6 +61,7 @@ test("tool results carry attribution, disclaimer and the detail URL", async () =
   const v = s.result.structuredContent;
   assert.match(v.attribution, /加工して作成/);
   assert.match(v.disclaimer, /非公式/);
+  assert.match(v.howToCite, /国や府省庁が作成したものではない/);
   assert.ok(v.results.some((h: any) => h.id === "884"));
   assert.deepEqual(v.data.sheetYears, [2024, 2025, 2026]);
   assert.match(v.data.source, /レビューシート CSV/);
