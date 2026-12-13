@@ -1,7 +1,9 @@
 package site
 
 import (
+	"bytes"
 	"encoding/json"
+	"flag"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -58,25 +60,26 @@ func eqPtr(a, b *int64) bool {
 	return *a == *b
 }
 
-func buildTestdataJSON(t *testing.T, years ...int) string {
+// buildTestdataJSON は testdata を結合して書き出し、静的サイトの出力先と JSON の出力先を返す。
+func buildTestdataJSON(t *testing.T, years ...int) (string, string) {
 	t.Helper()
-	out := t.TempDir()
+	out, root := t.TempDir(), t.TempDir()
 	var dirs []rs.Dir
 	for _, y := range years {
 		dirs = append(dirs, rs.Dir{Path: filepath.Join("..", "..", "testdata", strconv.Itoa(y)), Year: y})
 	}
 	if _, err := BuildMulti(rs.Multi{Dirs: dirs}, out, Options{
-		JSON: true,
-		Now:  func() time.Time { return time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC) },
+		JSONRoot: root,
+		Now:      func() time.Time { return time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC) },
 	}); err != nil {
 		t.Fatal(err)
 	}
-	return out
+	return out, root
 }
 
 func TestBuildJSONHeadAndFiles(t *testing.T) {
-	out := buildTestdataJSON(t, 2024, 2025, 2026)
-	dir := filepath.Join(out, jsonDir)
+	out, root := buildTestdataJSON(t, 2024, 2025, 2026)
+	dir := filepath.Join(root, jsonDir)
 	files := []string{"meta.json", "index.json", "search.json"}
 	ps, _ := filepath.Glob(filepath.Join(dir, "p", "*.json"))
 	htmls, _ := filepath.Glob(filepath.Join(out, "p", "*.html"))
@@ -123,10 +126,10 @@ func TestBuildJSONHeadAndFiles(t *testing.T) {
 
 // index.json は index.html に埋め込んだ一覧と、同じ事業・同じ値・同じ判定になる。
 func TestBuildJSONIndexMatchesEmbedded(t *testing.T) {
-	out := buildTestdataJSON(t, 2024, 2025, 2026)
+	out, root := buildTestdataJSON(t, 2024, 2025, 2026)
 	p := embeddedPayload(t, out)
 	var idx jsonIndex
-	readJSON(t, filepath.Join(out, jsonDir, "index.json"), &idx)
+	readJSON(t, filepath.Join(root, jsonDir, "index.json"), &idx)
 	if len(idx.Rows) != len(p.Rows) {
 		t.Fatalf("rows = %d, embedded = %d", len(idx.Rows), len(p.Rows))
 	}
@@ -176,8 +179,8 @@ func TestBuildJSONIndexMatchesEmbedded(t *testing.T) {
 
 // p/<ID>.json の金額・判定・出典が、同じ build の詳細ページに出ている。
 func TestBuildJSONProjectMatchesHTML(t *testing.T) {
-	out := buildTestdataJSON(t, 2024, 2025, 2026)
-	ps, _ := filepath.Glob(filepath.Join(out, jsonDir, "p", "*.json"))
+	out, root := buildTestdataJSON(t, 2024, 2025, 2026)
+	ps, _ := filepath.Glob(filepath.Join(root, jsonDir, "p", "*.json"))
 	unconfirmed := 0
 	for _, f := range ps {
 		var p jsonProject
@@ -232,7 +235,7 @@ func TestBuildJSONProjectMatchesHTML(t *testing.T) {
 	}
 
 	var p884 jsonProject
-	readJSON(t, filepath.Join(out, jsonDir, "p", "884.json"), &p884)
+	readJSON(t, filepath.Join(root, jsonDir, "p", "884.json"), &p884)
 	if len(p884.Loops) != 3 || p884.Loops[0].ReflectedGeneral == nil || *p884.Loops[0].ReflectedGeneral != -569000 ||
 		p884.Loops[1].ReflectedGeneral == nil || *p884.Loops[1].ReflectedGeneral != 7199000 {
 		t.Errorf("884 loops = %+v", p884.Loops)
@@ -246,7 +249,7 @@ func TestBuildJSONProjectMatchesHTML(t *testing.T) {
 
 	// 1937 は金額欄がすべて 0。0 円は null ではなく 0、親事業 1936 は抜粋にないのでページなし
 	var p1937 jsonProject
-	readJSON(t, filepath.Join(out, jsonDir, "p", "1937.json"), &p1937)
+	readJSON(t, filepath.Join(root, jsonDir, "p", "1937.json"), &p1937)
 	if !p1937.Latest.AllZero {
 		t.Error("1937 should be all zero")
 	}
@@ -266,7 +269,7 @@ func TestBuildJSONProjectMatchesHTML(t *testing.T) {
 	}
 
 	var search jsonSearch
-	readJSON(t, filepath.Join(out, jsonDir, "search.json"), &search)
+	readJSON(t, filepath.Join(root, jsonDir, "search.json"), &search)
 	for _, r := range search.Rows {
 		if r.ID == "1319" && len(r.Names) < 2 {
 			t.Errorf("1319 was renamed; search should keep old names: %+v", r.Names)
@@ -280,12 +283,12 @@ func TestBuildJSONOlderSheetAndMissing(t *testing.T) {
 	only2024 := &rs.Sheet{FiscalYear: 2024, Project: rs.Project{ID: "42", Name: "旧"}, Budgets: []rs.BudgetYear{{Year: 2023, HasTotal: true, Total: rs.BudgetTotal{Initial: y(1), Current: y(1), Executed: y(1)}}}}
 	both24 := &rs.Sheet{FiscalYear: 2024, Project: rs.Project{ID: "7", Name: "両"}}
 	both25 := &rs.Sheet{FiscalYear: 2025, Project: rs.Project{ID: "7", Name: "両"}, Budgets: []rs.BudgetYear{{Year: 2024, HasTotal: true, Total: rs.BudgetTotal{Initial: y(2), Current: y(2), Executed: y(2)}}}}
-	out := t.TempDir()
-	if _, err := BuildMulti(multiSheetSource{{only2024}, {both24, both25}}, out, Options{Year: 2025, JSON: true}); err != nil {
+	out, root := t.TempDir(), t.TempDir()
+	if _, err := BuildMulti(multiSheetSource{{only2024}, {both24, both25}}, out, Options{Year: 2025, JSONRoot: root}); err != nil {
 		t.Fatal(err)
 	}
 	var idx jsonIndex
-	readJSON(t, filepath.Join(out, jsonDir, "index.json"), &idx)
+	readJSON(t, filepath.Join(root, jsonDir, "index.json"), &idx)
 	for _, r := range idx.Rows {
 		switch r.ID {
 		case "42":
@@ -299,11 +302,11 @@ func TestBuildJSONOlderSheetAndMissing(t *testing.T) {
 		}
 	}
 	var p jsonProject
-	readJSON(t, filepath.Join(out, jsonDir, "p", "7.json"), &p)
+	readJSON(t, filepath.Join(root, jsonDir, "p", "7.json"), &p)
 	if p.Latest.Request.State != "missing" || p.Latest.Request.Amount != nil {
 		t.Errorf("7 request = %+v", p.Latest.Request)
 	}
-	b, _ := os.ReadFile(filepath.Join(out, jsonDir, "p", "7.json"))
+	b, _ := os.ReadFile(filepath.Join(root, jsonDir, "p", "7.json"))
 	if !strings.Contains(string(b), `"amount":null`) || strings.Contains(string(b), `"signals":null`) {
 		t.Errorf("7.json should spell missing amounts as null and empty lists as []: %s", b)
 	}
@@ -312,7 +315,7 @@ func TestBuildJSONOlderSheetAndMissing(t *testing.T) {
 func TestBuildJSONRejectsUnsafeYen(t *testing.T) {
 	big := rs.Yen{Value: maxSafeYen + 1, Valid: true}
 	sh := &rs.Sheet{FiscalYear: 2025, Project: rs.Project{ID: "9", Name: "大"}, Budgets: []rs.BudgetYear{{Year: 2024, HasTotal: true, Total: rs.BudgetTotal{Initial: big, Current: big, Executed: big}}}}
-	_, err := BuildMulti(multiSheetSource{{sh}}, t.TempDir(), Options{JSON: true})
+	_, err := BuildMulti(multiSheetSource{{sh}}, t.TempDir(), Options{JSONRoot: t.TempDir()})
 	if err == nil || !strings.Contains(err.Error(), "2^53") {
 		t.Fatalf("err = %v", err)
 	}
@@ -328,6 +331,60 @@ func TestBuildWithoutJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(out, "data")); !os.IsNotExist(err) {
-		t.Errorf("data/ should not be written without Options.JSON: %v", err)
+		t.Errorf("data/ should not be written without Options.JSONRoot: %v", err)
+	}
+}
+
+// 静的サイトには JSON を置かない（VISION 13）。出力先が静的サイトの中なら止める。
+func TestBuildRejectsJSONInsideSite(t *testing.T) {
+	out := t.TempDir()
+	src := rs.Dir{Path: filepath.Join("..", "..", "testdata", "2024"), Year: 2024}
+	for _, root := range []string{out, filepath.Join(out, "x")} {
+		if _, err := Build(src, out, Options{JSONRoot: root}); err == nil {
+			t.Errorf("JSONRoot %s inside the site should be rejected", root)
+		}
+	}
+	if _, err := Build(src, out, Options{JSONRoot: out + "-json"}); err != nil {
+		t.Errorf("a sibling directory should be accepted: %v", err)
+	}
+}
+
+var updateFixture = flag.Bool("update-mcp-fixture", false, "mcp/test/fixtures/data/v1 を testdata から書き直す")
+
+// mcp/ のテストが読む JSON は、testdata（2024・2025・2026）を同じ build で書き出したもの。
+// 古くなっていたら落ちる。書き直すには go test ./internal/site -run TestMCPFixture -update-mcp-fixture
+func TestMCPFixture(t *testing.T) {
+	_, root := buildTestdataJSON(t, 2024, 2025, 2026)
+	got := filepath.Join(root, jsonDir)
+	want := filepath.Join("..", "..", "mcp", "test", "fixtures", jsonDir)
+	if *updateFixture {
+		if err := os.RemoveAll(want); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.CopyFS(want, os.DirFS(got)); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	files := map[string]bool{}
+	for _, dir := range []string{got, want} {
+		err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			rel, _ := filepath.Rel(dir, p)
+			files[rel] = true
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("%v（書き直すには -update-mcp-fixture）", err)
+		}
+	}
+	for rel := range files {
+		a, _ := os.ReadFile(filepath.Join(got, rel))
+		b, _ := os.ReadFile(filepath.Join(want, rel))
+		if !bytes.Equal(a, b) {
+			t.Errorf("mcp/test/fixtures/%s/%s が testdata からの出力と違う。go test ./internal/site -run TestMCPFixture -update-mcp-fixture で書き直す", jsonDir, rel)
+		}
 	}
 }

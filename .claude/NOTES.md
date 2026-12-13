@@ -20,8 +20,15 @@
 - `site/terms.html` 用語の説明（`internal/site/terms.go`）
 - `site/` は出力先を消さずに上書きする（`_redirects` を残すため）。公開手順は README と `wrangler.jsonc` のコメント
 - 一覧 JSON のキーは `internal/site/index.go` の `Row`、デコードは `web/src/data.ts`
-- `build --json` で `site/data/v1/`（meta / index / search / p/<ID>.json）も書く。外部向けの型と詰め替えは `internal/site/export.go`、仕様は `docs/json-v1.md`。公開サイトの URL は `render.SiteURL`。既定では書かない（3 年結合で約 6,700 ファイル・約 100MB 増える）
+- `build --json-out mcp/public` で `mcp/public/data/v1/`（meta / index / search / p/<ID>.json）も書く（`--out` の中は不可）。外部向けの型と詰め替えは `internal/site/export.go`、仕様は `docs/json-v1.md`。公開サイトの URL は `render.SiteURL`。既定では書かない（3 年結合で約 6,700 ファイル・約 100MB）
 - 当初予算が 0 で補正予算がある事業は、JSON の `sp`（補正、0 以外のときだけ）を一覧の当初セルに「補正 ○円」と添え、詳細の要点にも 1 文足す
+
+## MCP（mcp/、試作）
+
+- 別 Worker `zailoop-mcp`（`mcp/wrangler.jsonc`）。`public/data/v1/` を静的アセット（binding `ASSETS`、`run_worker_first`）として持ち、`/mcp` 以外は 404
+- `src/index.ts` 入口（`agents/mcp/server` の `createMcpHandler`、リクエストごとにサーバを作る stateless 方式）、`src/server.ts` ツールの登録と入力の検証（zod）、`src/tools.ts` ツールの中身（SDK に依存しない）、`src/data.ts` JSON の型と読み込み（meta / index / search は isolate 内で使い回す）
+- テストは `node --test`。`test/tools.test.ts` は中身、`test/protocol.test.ts` は同じ handler に JSON-RPC を投げる。読むのは `test/fixtures/data/v1/`（testdata から Go の `TestMCPFixture` で作り、古ければ Go のテストが落ちる）
+- 3 年結合の実データ（Node で計測）: 検索は初回 約 340ms（JSON の読み込みと前処理）、2 回目から 13〜28ms、詳細・推移は数 ms、ヒープ 約 86MB
 
 ## 複数年度（rs.Multi / lifecycle.Track）
 
