@@ -75,6 +75,28 @@ test("tool results carry attribution, disclaimer and the detail URL", async () =
   assert.equal(l.result.structuredContent.sources.length, 3);
 });
 
+test("search paginates the projects matching the query, ministry and indexed loop", async () => {
+  const args = { query: "事業", ministry: "省", verdict: "neutral", loopSheetYear: 2025, limit: 1 };
+  const first = (await call("search_projects", args)).result.structuredContent;
+  assert.equal(first.total, 2);
+  assert.deepEqual(first.results.map((h: any) => h.id), ["1319"]);
+  assert.equal(first.nextOffset, 1);
+  const second = (await call("search_projects", { ...args, offset: first.nextOffset })).result.structuredContent;
+  assert.equal(second.total, 2);
+  assert.deepEqual(second.results.map((h: any) => h.id), ["21625"]);
+  assert.equal(second.nextOffset, null);
+  assert.equal(second.results[0].prevLoop.verdict.code, args.verdict);
+  assert.equal(second.results[0].prevLoop.sheetYear, args.loopSheetYear);
+
+  const otherYear = await call("search_projects", { ...args, loopSheetYear: 2024 });
+  assert.equal(otherYear.result.structuredContent.total, 0);
+  const signal = { query: "事業", signal: "low_execution", verdict: "neutral" };
+  const matching = await call("search_projects", signal);
+  assert.deepEqual(matching.result.structuredContent.results.map((h: any) => h.id), ["18556"]);
+  const otherVerdict = await call("search_projects", { ...signal, verdict: "needs_review" });
+  assert.equal(otherVerdict.result.structuredContent.total, 0);
+});
+
 test("invalid input, unknown id and out-of-range limit are errors", async () => {
   for (const [name, args] of [
     ["get_project", { id: "abc" }],
@@ -82,6 +104,9 @@ test("invalid input, unknown id and out-of-range limit are errors", async () => 
     ["get_lifecycle", { id: "1".repeat(11) }],
     ["search_projects", { query: "" }],
     ["search_projects", { query: "法教育", limit: 21 }],
+    ["search_projects", { query: "法教育", signal: "invalid" }],
+    ["search_projects", { query: "法教育", verdict: "invalid" }],
+    ["search_projects", { query: "法教育", loopSheetYear: 2025.5 }],
     ["search_projects", { query: "x".repeat(101) }],
   ] as const) {
     const r = await call(name, args);
