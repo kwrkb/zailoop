@@ -54,15 +54,16 @@ type Request struct {
 
 // Enacted は ② 成立。
 type Enacted struct {
-	FiscalYear    int
-	Initial       rs.Yen
-	Supplementary rs.Yen
-	CarriedIn     rs.Yen
-	Reserve       rs.Yen
-	Current       rs.Yen // 歳出予算現額
-	State         State
-	Items         []ItemLine // 2-2 を予算種別で集約（出現順）
-	Notes         string     // その他特記事項（内数表記の説明などが入る）
+	RequestCoveredWithSupplementary bool // 当初は要求未満で、補正を加えると要求以上
+	FiscalYear                      int
+	Initial                         rs.Yen
+	Supplementary                   rs.Yen
+	CarriedIn                       rs.Yen
+	Reserve                         rs.Yen
+	Current                         rs.Yen // 歳出予算現額
+	State                           State
+	Items                           []ItemLine // 2-2 を予算種別で集約（出現順）
+	Notes                           string     // その他特記事項（内数表記の説明などが入る）
 }
 
 // ItemLine は 2-2 の予算種別ごとの集約。
@@ -74,10 +75,11 @@ type ItemLine struct {
 
 // Execution は ③ 執行。
 type Execution struct {
-	FiscalYear int
-	Executed   rs.Yen
-	Rate       rs.Ratio
-	State      State
+	RateExCarried rs.Ratio // 参考値: 執行額 ÷（現額 − 翌年度繰越）。低執行の判定には使わない
+	FiscalYear    int
+	Executed      rs.Yen
+	Rate          rs.Ratio
+	State         State
 }
 
 // Settlement は ④ 決算。Unused は導出値。
@@ -221,6 +223,9 @@ func Build(s *rs.Sheet, opt Options) *Lifecycle {
 	}
 	lc.Request = buildRequest(s, n)
 	lc.Enacted = buildEnacted(s, n)
+	initial, supp, req := lc.Enacted.Initial, lc.Enacted.Supplementary, lc.Request.Amount
+	lc.Enacted.RequestCoveredWithSupplementary = req.Valid && req.Value > 0 && initial.Valid && supp.Valid &&
+		initial.Value < req.Value && supp.Value > 0 && initial.Value >= req.Value-supp.Value
 	lc.Execution = buildExecution(s, n)
 	lc.Settlement = buildSettlement(s, n)
 	lc.Evaluation = buildEvaluation(s, n)
@@ -333,6 +338,10 @@ func buildExecution(s *rs.Sheet, n int) Execution {
 		x.Rate = rs.Ratio{}
 	default:
 		x.State = StateOK
+		current, carry := b.Total.Current.Value, b.Total.CarriedOut
+		if carry.Valid && carry.Value >= 0 && carry.Value < current && x.Executed.Value >= 0 && x.Executed.Value <= current-carry.Value {
+			x.RateExCarried = rs.Ratio{Value: float64(x.Executed.Value) / float64(current-carry.Value), Valid: true}
+		}
 	}
 	return x
 }

@@ -1,6 +1,9 @@
 package lifecycle
 
 import (
+	"encoding/json"
+	"math"
+	"os"
 	"reflect"
 	"testing"
 
@@ -8,6 +11,47 @@ import (
 )
 
 func y(v int64) rs.Yen { return rs.Yen{Value: v, Valid: true} }
+
+// testdata は 19879（2026年度）と2246（2024年度）の要求・予算・決算の抜粋。
+func TestSupplementaryBudgetContext(t *testing.T) {
+	var cases []struct {
+		ID                                                             string
+		SheetYear                                                      int
+		Request, Initial, Supplementary, Current, Executed, CarriedOut int64
+		Rate                                                           float64
+		Derived                                                        bool
+	}
+	b, err := os.ReadFile("testdata/supplementary.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases {
+		t.Run(c.ID, func(t *testing.T) {
+			sh := &rs.Sheet{FiscalYear: c.SheetYear, Budgets: []rs.BudgetYear{
+				{Year: c.SheetYear - 2, HasTotal: true, Total: rs.BudgetTotal{NextRequest: y(c.Request)}},
+				{Year: c.SheetYear - 1, HasTotal: true, Total: rs.BudgetTotal{Initial: y(c.Initial), Supplementary: y(c.Supplementary), Current: y(c.Current), Executed: y(c.Executed), ExecRate: rs.Ratio{Value: c.Rate, Valid: true}, CarriedOut: y(c.CarriedOut), CarriedOutDerived: c.Derived}},
+			}}
+			lc := Build(sh, Options{})
+			s := Detect(lc, Thresholds{})
+			if !s.Has(SignalRequestGap) || !s.Has(SignalLowExecution) || !lc.Enacted.RequestCoveredWithSupplementary || lc.Execution.Rate.Value != c.Rate {
+				t.Fatal(s, lc.Enacted, lc.Execution)
+			}
+			want := map[string]float64{"19879": 0.749, "2246": 0.134}[c.ID]
+			if r := lc.Execution.RateExCarried; !r.Valid || math.Abs(r.Value-want) > 0.001 {
+				t.Fatal(r)
+			}
+			for _, invalid := range []rs.Yen{{}, y(-1), y(c.Current), y(c.Current - 1)} {
+				sh.Budgets[1].Total.CarriedOut = invalid
+				if Build(sh, Options{}).Execution.RateExCarried.Valid {
+					t.Errorf("繰越 %+v で参考値あり", invalid)
+				}
+			}
+		})
+	}
+}
 
 // sheet884 は docs/data-survey.md §4.3 のトレース例を手で組んだもの。
 func sheet884() *rs.Sheet {

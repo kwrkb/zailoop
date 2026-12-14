@@ -144,6 +144,7 @@
   <dl>
     <dt><a class="term" href="{{$.Root}}terms.html#{{termID "当初予算"}}">当初予算</a></dt><dd>{{yen .Initial}}</dd>
     <dt><a class="term" href="{{$.Root}}terms.html#{{termID "補正予算"}}">補正予算</a></dt><dd>{{yen .Supplementary}}</dd>
+    {{if .RequestCoveredWithSupplementary}}<dt>要求額との比較</dt><dd>当初と補正の合計が概算要求額以上</dd>{{end}}
     <dt><a class="term" href="{{$.Root}}terms.html#{{termID "前年度繰越"}}">前年度繰越</a></dt><dd>{{yen .CarriedIn}}</dd>
     <dt><a class="term" href="{{$.Root}}terms.html#{{termID "予備費等"}}">予備費等</a></dt><dd>{{yen .Reserve}}</dd>
     <dt><a class="term" href="{{$.Root}}terms.html#{{termID "歳出予算現額"}}">歳出予算現額</a></dt><dd>{{yen .Current}}</dd>
@@ -159,6 +160,7 @@
     {{if isOK .State}}<dt><a class="term" href="{{$.Root}}terms.html#{{termID "執行額"}}">執行額</a></dt><dd>{{yen .Executed}}</dd><dt><a class="term" href="{{$.Root}}terms.html#{{termID "執行率"}}">執行率</a></dt><dd>{{ratio .Rate}}</dd>
     {{else if eq (state .State) "算出対象外"}}<dt><a class="term" href="{{$.Root}}terms.html#{{termID "執行額"}}">執行額</a></dt><dd>{{yen .Executed}} <span class="muted">（歳出予算現額が 0 以下）</span></dd><dt><a class="term" href="{{$.Root}}terms.html#{{termID "執行率"}}">執行率</a></dt><dd>—（算出対象外）</dd>
     {{else}}<dt>執行</dt><dd>{{state .State}}</dd>{{end}}
+    {{if .RateExCarried.Valid}}<dt><a class="term" href="{{$.Root}}terms.html#{{termID "翌年度繰越を除いた執行率"}}">参考・翌年度繰越を除いた執行率</a></dt><dd>{{ratio .RateExCarried}}{{with carryNote $.LC.Settlement}} <span class="muted">繰越額{{.}}</span>{{end}}</dd>{{end}}
   </dl>{{end}}
 </section>
 
