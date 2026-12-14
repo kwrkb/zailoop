@@ -104,7 +104,7 @@ type SignalDesc struct {
 // SignalInfo は定義順の Signal 一覧。
 var SignalInfo = []SignalDesc{
 	{SignalRequestGap, "request_gap", "要求と成立の乖離", "当初予算が概算要求額に対して小さい。補正予算で措置する事業も該当する"},
-	{SignalLowExecution, "low_execution", "低執行", "シートの執行率が低い（執行率が空欄の事業は含まない）。補正予算を翌年度に繰り越す場合も、現額には繰越分を含む"},
+	{SignalLowExecution, "low_execution", "低執行", "シートの執行率が低い（執行額 0 円でも執行率が空欄の事業は含まない。空欄か 0 かはシートの年度と事業で違う）。現額には、翌年度へ繰り越した補正予算などの額も含む"},
 	{SignalLargeUnused, "large_unused", "大きな不用", "不用相当額が額・率ともに大きい"},
 	{SignalCut, "cut", "縮減・廃止", "翌年度の概算要求への反映状況が縮減または廃止"},
 	{SignalExecutionWithoutBudget, "execution_without_budget", "予算なし執行", "歳出予算現額が 0 以下なのに執行額がある"},

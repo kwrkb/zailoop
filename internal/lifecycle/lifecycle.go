@@ -339,7 +339,8 @@ func buildExecution(s *rs.Sheet, n int) Execution {
 	default:
 		x.State = StateOK
 		current, carry := b.Total.Current.Value, b.Total.CarriedOut
-		if carry.Valid && carry.Value >= 0 && carry.Value < current && x.Executed.Value >= 0 && x.Executed.Value <= current-carry.Value {
+		// 繰越 0 円の事業では参考値がシートの執行率と同じになるので出さない。
+		if carry.Valid && carry.Value > 0 && carry.Value < current && x.Executed.Value >= 0 && x.Executed.Value <= current-carry.Value {
 			x.RateExCarried = rs.Ratio{Value: float64(x.Executed.Value) / float64(current-carry.Value), Valid: true}
 		}
 	}

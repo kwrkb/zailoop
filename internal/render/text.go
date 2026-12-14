@@ -139,7 +139,11 @@ func text(p *printer, lc *lifecycle.Lifecycle) {
 		p.kv("執行額", Yen(x.Executed))
 		p.kv("執行率", Ratio(x.Rate))
 		if x.RateExCarried.Valid {
-			p.kv("参考・翌年度繰越を除いた執行率", Ratio(x.RateExCarried)+CarriedOutNote(lc.Settlement))
+			v := Ratio(x.RateExCarried)
+			if note := CarriedOutNote(lc.Settlement); note != "" {
+				v += " 繰越額" + note
+			}
+			p.kv("参考・翌年度繰越を除いた執行率", v)
 		}
 	case lifecycle.StateNotComputable:
 		p.kv("執行額", Yen(x.Executed)+"（歳出予算現額が 0 以下）")
