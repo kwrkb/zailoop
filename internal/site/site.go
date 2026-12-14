@@ -152,6 +152,7 @@ func BuildMulti(src MultiSource, out string, opt Options) (Stats, error) {
 		}
 		st.Bytes += n
 		if ex != nil {
+			ex.collectSplits(sheets)
 			if err := ex.add(tl, sm); err != nil {
 				return err
 			}

@@ -54,6 +54,7 @@ index.html に埋め込んでいる一覧 JSON（キーが `n`, `rq` などの�
 | `latest` | 最新シートの ①要求〜⑥反映、支出先ブロックの上位、関連事業、国庫債務負担行為等による契約、金額がすべて 0 の事業の注記 |
 | `pastParents` | 古いシートにだけ親事業として記載があるもの（シートの年度つき） |
 | `prevLoop`, `signals`, `notes` | 一覧と同じ判定（根拠つき）と兆候、シート間の差の注記 |
+| `splitRelations` | 1-5 に分割先・分割元の記載がある場合だけ。各行の `id` と `kind` はこの事業から見た相手と関係、`recordedId` と `sheetYear` は記載元の事業と年度。逆引きも含む。終了予定・廃止で判定が不明のループに同年度の分割先があれば `loops[].splitNote` に案内が入る |
 
 最新シートの `latest.enacted.requestCoveredWithSupplementary` は、有効な正の要求額に対して当初が要求未満で、正の補正を加えると要求額以上になる場合に true。`latest.execution.execRateExCarried` は執行額 ÷（現額 − 翌年度繰越）の参考値（小数）。必要な額が欠ける、分母が正でない、繰越または執行額が負、執行額が分母を超える場合は null。繰越の導出元は `latest.settlement.carriedOutDerived` で確認できる。低執行の判定は従来どおりシートの `latest.execution.rate` に基づく。
 

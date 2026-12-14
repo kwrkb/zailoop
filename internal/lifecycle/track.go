@@ -333,14 +333,23 @@ func judgeLoop(lp Loop) LoopVerdict {
 	if !lp.Closed || !lp.NextInitial.Valid || !lp.Initial.Valid {
 		return VerdictUnknown
 	}
-	switch lp.Reflection {
-	case "縮減", "廃止", "終了予定", "予定通り終了": // 「予定通り終了」は 2026 年度シートでの「終了予定」
+	if lp.Reflection == "縮減" || EndsProject(lp.Reflection) {
 		if lp.NextInitial.Value > lp.Initial.Value {
 			return VerdictContradiction
 		}
 		return VerdictConsistent
 	}
 	return VerdictNeutral
+}
+
+// EndsProject は反映状況が事業の終了（廃止・終了予定）を表すか。
+// 「予定通り終了」は 2026 年度シートでの「終了予定」。
+func EndsProject(reflection string) bool {
+	switch reflection {
+	case "廃止", "終了予定", "予定通り終了":
+		return true
+	}
+	return false
 }
 
 // SummarizeTimeline は最新シートの Summary に、前年シートの反映状況とループ検証の結果を足す。

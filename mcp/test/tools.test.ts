@@ -63,6 +63,28 @@ test("search with no hits returns an empty list, not an error", async () => {
   assertProvenance(r);
 });
 
+test("search excerpts preserve the original match in each field, including late normalized terms", async () => {
+  const summary = "概要".repeat(200) + "医療ＤＸとﾊﾟｲﾛｯﾄ事業";
+  const base = fileStore(FIXTURE);
+  const c = new Cache({ async get<T>(path: string) {
+    if (path !== "search.json") return base.get<T>(path);
+    return { rows: [{ id: "884", names: ["法教育"], purpose: "別の目的", ministry: "", bureau: "", summary }] } as T;
+  } });
+  for (const term of ["医療dx", "パイロット"]) {
+    const page = await searchProjects(c, { query: "法教育 " + term });
+    const hit = page.results[0];
+    assert.deepEqual(hit.matchedIn, ["name", "summary"]);
+    assert.equal(hit.matches[0].excerpt, "法教育");
+    const m = hit.matches[1];
+    assert.equal(m.field, "summary");
+    assert.equal(m.term, term);
+    assert.ok(m.excerpt.includes(term === "医療dx" ? "医療ＤＸ" : "ﾊﾟｲﾛｯﾄ"));
+    assert.ok(summary.includes(m.excerpt) && m.excerpt.length <= 160);
+  }
+  const only = await searchProjects(c, { query: "医療dx" });
+  assert.deepEqual(only.results[0].matches.map((m) => m.field), ["summary"]);
+});
+
 test("search requires every term (AND) and filters by ministry", async () => {
   const all = await searchProjects(cache(), { query: "事業", limit: MAX_LIMIT });
   assert.ok(all.total > 1);
@@ -93,9 +115,9 @@ test("get_project returns the latest stages, sources and provenance", async () =
   assert.equal(p.url, "https://zailoop.kwrkb.workers.dev/p/884.html");
   assert.match(p.sourceSummary, /2024年度・2025年度・2026年度の配布 CSV/);
   assert.equal(p.sources.length, 3);
-  assert.ok(p.sources[0].files.length > 0);
+  assert.ok("tables" in p.sources[0] && p.sources[0].tables.includes("1-2"));
   assert.equal((p.latest as { sheetYear: number }).sheetYear, 2026);
-  assert.ok(p.readingNotes.length > 0);
+  assert.ok(p.states.some((s) => s.code === "ok" && s.label === "値あり"));
   for (const s of p.signals) assert.ok(s.label && s.code && !s.code.includes("contradict"));
 });
 
@@ -143,4 +165,16 @@ test("get_project keeps parents recorded only in older sheets, with the sheet ye
 test("amounts keep null apart from 0", async () => {
   const l = await getLifecycle(cache(), "1937"); // 金額欄がすべて 0 の事業
   assert.ok(l.years.some((y) => y.initial === 0));
+});
+
+test("both detail tools expose recorded splits and accept older JSON without them", async () => {
+  const base = fileStore(FIXTURE);
+  const split = { recordedId: "2246", sheetYear: 2024, id: "2246", kind: "分割元", name: "元の事業", hasPage: true };
+  const c = new Cache({ async get<T>(path: string) {
+    const p = await base.get<T>(path);
+    return path === "p/884.json" ? { ...p, splitRelations: [split] } as T : p;
+  } });
+  assert.deepEqual((await getProject(c, "884")).splitRelations, [split]);
+  assert.deepEqual((await getLifecycle(c, "884")).splitRelations, [split]);
+  assert.deepEqual((await getProject(cache(), "884")).splitRelations, []);
 });
