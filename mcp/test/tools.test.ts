@@ -150,7 +150,7 @@ test("both detail tools expose recorded splits and accept older JSON without the
   const split = { recordedId: "2246", sheetYear: 2024, id: "2246", kind: "分割元", name: "元の事業", hasPage: true };
   const c = new Cache({ async get<T>(path: string) {
     const p = await base.get<T>(path);
-    return path === "p/884.json" ? { ...p, splitRelations: [split] } : p;
+    return path === "p/884.json" ? { ...p, splitRelations: [split] } as T : p;
   } });
   assert.deepEqual((await getProject(c, "884")).splitRelations, [split]);
   assert.deepEqual((await getLifecycle(c, "884")).splitRelations, [split]);
