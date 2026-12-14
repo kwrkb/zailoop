@@ -25,7 +25,7 @@ export function provenance(meta: Meta): Provenance {
     generated: meta.generated,
     data: {
       sheetYears: meta.sheetYears,
-      source: `行政事業レビュー見える化サイトが配布するレビューシート CSV（${meta.sheetYears.join("・")} 年度）。事業ごとの年度と CSV のファイル名は get_project / get_lifecycle の sources にある`,
+      source: `行政事業レビュー見える化サイトが配布するレビューシート CSV（${meta.sheetYears.join("・")} 年度）。事業ごとの年度と表番号は get_project / get_lifecycle の sources にある。ファイル名は includeSources: true で取得できる`,
     },
     howToCite:
       "引用するときは attribution（出典）と事業の url（詳細ページ）を添え、disclaimer は言い換えたり省いたりせず全文をそのまま添えてください（「非公式」と「国や府省庁が作成したものではない」を含む）。兆候・ループ検証は調べる入口で、不正や無駄の判定ではありません。",
@@ -41,6 +41,9 @@ function labels(codes: string[], defs: Code[]): { code: string; label: string }[
 export interface SearchArgs {
   query: string;
   ministry?: string;
+  signal?: string;
+  verdict?: string;
+  loopSheetYear?: number;
   limit?: number;
   offset?: number;
 }
@@ -59,6 +62,7 @@ export interface SearchHit {
   execState: string;
   unused: number | null;
   signals: { code: string; label: string }[];
+  prevLoop: IndexRow["prevLoop"];
   matchedIn: string[];
   matches: { field: string; term: string; excerpt: string }[];
   purposeExcerpt: string;
@@ -69,6 +73,9 @@ export interface SearchResult extends Provenance {
   query: string;
   terms: string[];
   ministry: string | null;
+  signal: string | null;
+  verdict: string | null;
+  loopSheetYear: number | null;
   total: number;
   offset: number;
   limit: number;
@@ -163,6 +170,11 @@ export function terms(query: string): string[] {
 
 export async function searchProjects(cache: Cache, args: SearchArgs): Promise<SearchResult> {
   const [meta, index, search] = await Promise.all([cache.must<Meta>("meta.json"), cache.must<Index>("index.json"), cache.must<Search>("search.json")]);
+  for (const [value, defs, name] of [[args.signal, meta.signals, "signal"], [args.verdict, meta.verdicts, "verdict"]] as const) {
+    if (value !== undefined && !defs.some((d) => d.code === value)) {
+      throw new NotFoundError(`${name} のコード「${value}」はありません。指定できるコード: ${defs.map((d) => d.code).join(", ")}`);
+    }
+  }
   const ts = terms(args.query);
   const ministry = args.ministry ? normalize(args.ministry) : "";
   const limit = Math.min(Math.max(args.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
@@ -171,6 +183,10 @@ export async function searchProjects(cache: Cache, args: SearchArgs): Promise<Se
   const hits: { p: Prepared; rank: number; matched: string[] }[] = [];
   for (const p of prepare(search)) {
     if (ministry && !p.fields[1][1].includes(ministry)) continue;
+    const row = rows.get(p.row.id);
+    if (args.signal !== undefined && !row?.signals.includes(args.signal)) continue;
+    if (args.verdict !== undefined && row?.prevLoop?.verdict.code !== args.verdict) continue;
+    if (args.loopSheetYear !== undefined && row?.prevLoop?.sheetYear !== args.loopSheetYear) continue;
     const matched = new Set<string>();
     let all = true;
     let inName = 0;
@@ -200,6 +216,9 @@ export async function searchProjects(cache: Cache, args: SearchArgs): Promise<Se
     query: args.query,
     terms: ts,
     ministry: args.ministry ?? null,
+    signal: args.signal ?? null,
+    verdict: args.verdict ?? null,
+    loopSheetYear: args.loopSheetYear ?? null,
     total: hits.length,
     offset,
     limit,
@@ -220,6 +239,7 @@ export async function searchProjects(cache: Cache, args: SearchArgs): Promise<Se
         execState: r?.execState ?? "missing",
         unused: r?.unused ?? null,
         signals: labels(r?.signals ?? [], meta.signals),
+        prevLoop: r?.prevLoop ?? null,
         matchedIn: matched,
         matches: matchingPassages(p.row, matched, ts),
         purposeExcerpt: p.row.purpose.length > EXCERPT ? p.row.purpose.slice(0, EXCERPT) + "…" : p.row.purpose,
@@ -256,7 +276,15 @@ function cap<T>(xs: T[] | undefined, what: string, omitted: string[]): T[] {
   return a;
 }
 
-export async function getProject(cache: Cache, id: string) {
+function sourcesFor(p: Project, includeSources: boolean) {
+  return includeSources ? p.sources : p.sources.map(({ sheetYear, files }) => ({ sheetYear, tables: files.map((f) => f.table) }));
+}
+
+function stateLabels(codes: unknown[], meta: Meta) {
+  return meta.states.filter((s) => codes.includes(s.code)).map(({ code, label }) => ({ code, label }));
+}
+
+export async function getProject(cache: Cache, id: string, includeSources = false) {
   const { meta, p } = await loadProject(cache, id);
   const omitted: string[] = [];
   const latest = { ...p.latest } as Record<string, unknown>;
@@ -270,7 +298,7 @@ export async function getProject(cache: Cache, id: string) {
     id: p.id,
     url: p.url,
     sourceSummary: p.sourceSummary,
-    sources: p.sources,
+    sources: sourcesFor(p, includeSources),
     sheetYears: p.sheetYears,
     names: p.names,
     project: p.project,
@@ -281,11 +309,14 @@ export async function getProject(cache: Cache, id: string) {
     signals: labels(p.signals, meta.signals),
     notes: p.notes,
     omitted,
-    readingNotes: meta.cautions,
+    states: stateLabels(Object.values(latest).flatMap((stage) =>
+      stage && typeof stage === "object" && !Array.isArray(stage)
+        ? Object.entries(stage).filter(([key]) => key === "state" || key.endsWith("State")).map(([, value]) => value)
+        : []), meta),
   };
 }
 
-export async function getLifecycle(cache: Cache, id: string, sheetYear?: number) {
+export async function getLifecycle(cache: Cache, id: string, sheetYear?: number, includeSources = false) {
   const { meta, p } = await loadProject(cache, id);
   const loops = sheetYear === undefined ? p.loops : p.loops.filter((l) => l.sheetYear === sheetYear);
   if (sheetYear !== undefined && loops.length === 0) {
@@ -298,15 +329,13 @@ export async function getLifecycle(cache: Cache, id: string, sheetYear?: number)
     name: p.project.name,
     ministry: p.project.ministry,
     sourceSummary: p.sourceSummary,
-    sources: p.sources,
+    sources: sourcesFor(p, includeSources),
     sheetYears: p.sheetYears,
     names: p.names,
     years: p.years,
     loops: loops.map((l) => ({ ...l, signals: labels(l.signals, meta.signals) })),
     prevLoop: p.prevLoop,
-    verdicts: meta.verdicts,
-    states: meta.states,
+    states: stateLabels(p.years.flatMap((year) => [year.execState, year.unusedState]), meta),
     notes: p.notes,
-    readingNotes: meta.cautions,
   };
 }
