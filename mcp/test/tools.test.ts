@@ -93,9 +93,9 @@ test("get_project returns the latest stages, sources and provenance", async () =
   assert.equal(p.url, "https://zailoop.kwrkb.workers.dev/p/884.html");
   assert.match(p.sourceSummary, /2024年度・2025年度・2026年度の配布 CSV/);
   assert.equal(p.sources.length, 3);
-  assert.ok(p.sources[0].files.length > 0);
+  assert.ok("tables" in p.sources[0] && p.sources[0].tables.includes("1-2"));
   assert.equal((p.latest as { sheetYear: number }).sheetYear, 2026);
-  assert.ok(p.readingNotes.length > 0);
+  assert.ok(p.states.some((s) => s.code === "ok" && s.label === "値あり"));
   for (const s of p.signals) assert.ok(s.label && s.code && !s.code.includes("contradict"));
 });
 

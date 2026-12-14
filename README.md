@@ -63,6 +63,8 @@ LLM のクライアント（ChatGPT・Claude など）から、予算事業を�
 
 たとえば `{"query":"医療","verdict":"needs_review","loopSheetYear":2025}` は、「医療」に一致し、直近のループ検証が 2025→2026 年度の「反映要確認」だった事業を返します。比較元のシート年度は事業によって異なるため、同じ年度を比べるときは `loopSheetYear` を指定してください。
 
+`get_project` と `get_lifecycle` は出典をシート年度と CSV の表番号で返します。ファイル名が必要なときは `includeSources: true` を指定してください。データの読み方と状態・ループ判定の定義は MCP 接続時の instructions に含まれます。
+
 ```sh
 ./zailoop build --years 2024,2025,2026 --out site --json-out mcp/public   # JSON は静的サイトの外に書く
 cd mcp && npm install && npm run verify   # 型検査・テスト（テストは testdata の抜粋だけを読む）

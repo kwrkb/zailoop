@@ -25,7 +25,7 @@ export function provenance(meta: Meta): Provenance {
     generated: meta.generated,
     data: {
       sheetYears: meta.sheetYears,
-      source: `行政事業レビュー見える化サイトが配布するレビューシート CSV（${meta.sheetYears.join("・")} 年度）。事業ごとの年度と CSV のファイル名は get_project / get_lifecycle の sources にある`,
+      source: `行政事業レビュー見える化サイトが配布するレビューシート CSV（${meta.sheetYears.join("・")} 年度）。事業ごとの年度と表番号は get_project / get_lifecycle の sources にある。ファイル名は includeSources: true で取得できる`,
     },
     howToCite:
       "引用するときは attribution（出典）と事業の url（詳細ページ）を添え、disclaimer は言い換えたり省いたりせず全文をそのまま添えてください（「非公式」と「国や府省庁が作成したものではない」を含む）。兆候・ループ検証は調べる入口で、不正や無駄の判定ではありません。",
@@ -225,7 +225,15 @@ function cap<T>(xs: T[] | undefined, what: string, omitted: string[]): T[] {
   return a;
 }
 
-export async function getProject(cache: Cache, id: string) {
+function sourcesFor(p: Project, includeSources: boolean) {
+  return includeSources ? p.sources : p.sources.map(({ sheetYear, files }) => ({ sheetYear, tables: files.map((f) => f.table) }));
+}
+
+function stateLabels(codes: unknown[], meta: Meta) {
+  return meta.states.filter((s) => codes.includes(s.code)).map(({ code, label }) => ({ code, label }));
+}
+
+export async function getProject(cache: Cache, id: string, includeSources = false) {
   const { meta, p } = await loadProject(cache, id);
   const omitted: string[] = [];
   const latest = { ...p.latest } as Record<string, unknown>;
@@ -239,7 +247,7 @@ export async function getProject(cache: Cache, id: string) {
     id: p.id,
     url: p.url,
     sourceSummary: p.sourceSummary,
-    sources: p.sources,
+    sources: sourcesFor(p, includeSources),
     sheetYears: p.sheetYears,
     names: p.names,
     project: p.project,
@@ -250,11 +258,14 @@ export async function getProject(cache: Cache, id: string) {
     signals: labels(p.signals, meta.signals),
     notes: p.notes,
     omitted,
-    readingNotes: meta.cautions,
+    states: stateLabels(Object.values(latest).flatMap((stage) =>
+      stage && typeof stage === "object" && !Array.isArray(stage)
+        ? Object.entries(stage).filter(([key]) => key === "state" || key.endsWith("State")).map(([, value]) => value)
+        : []), meta),
   };
 }
 
-export async function getLifecycle(cache: Cache, id: string, sheetYear?: number) {
+export async function getLifecycle(cache: Cache, id: string, sheetYear?: number, includeSources = false) {
   const { meta, p } = await loadProject(cache, id);
   const loops = sheetYear === undefined ? p.loops : p.loops.filter((l) => l.sheetYear === sheetYear);
   if (sheetYear !== undefined && loops.length === 0) {
@@ -267,15 +278,13 @@ export async function getLifecycle(cache: Cache, id: string, sheetYear?: number)
     name: p.project.name,
     ministry: p.project.ministry,
     sourceSummary: p.sourceSummary,
-    sources: p.sources,
+    sources: sourcesFor(p, includeSources),
     sheetYears: p.sheetYears,
     names: p.names,
     years: p.years,
     loops: loops.map((l) => ({ ...l, signals: labels(l.signals, meta.signals) })),
     prevLoop: p.prevLoop,
-    verdicts: meta.verdicts,
-    states: meta.states,
+    states: stateLabels(p.years.flatMap((year) => [year.execState, year.unusedState]), meta),
     notes: p.notes,
-    readingNotes: meta.cautions,
   };
 }
