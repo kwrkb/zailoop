@@ -16,6 +16,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 
 	"github.com/kwrkb/zailoop/internal/lifecycle"
@@ -202,6 +203,7 @@ type jsonYear struct {
 }
 
 type jsonLoop struct {
+	SplitNote        string      `json:"splitNote,omitempty"`
 	SheetYear        int         `json:"sheetYear"`
 	TeamOpinion      string      `json:"teamOpinion"`
 	Reflection       string      `json:"reflection"`
@@ -336,20 +338,27 @@ type jsonLatest struct {
 
 type jsonProject struct {
 	jsonHead
-	ID            string          `json:"id"`
-	URL           string          `json:"url"`
-	Sources       []jsonSource    `json:"sources"`
-	SourceSummary string          `json:"sourceSummary"`
-	SheetYears    []int           `json:"sheetYears"`
-	Names         []jsonName      `json:"names"`
-	Project       jsonProjectInfo `json:"project"`
-	Years         []jsonYear      `json:"years"`
-	Loops         []jsonLoop      `json:"loops"`
-	Latest        jsonLatest      `json:"latest"`
-	PastParents   []jsonRelated   `json:"pastParents"`
-	PrevLoop      *jsonPrevLoop   `json:"prevLoop"` // 一覧と同じ（loops[] のうち最新シートの 1 年前のもの）
-	Signals       []string        `json:"signals"`
-	Notes         []string        `json:"notes"`
+	ID             string              `json:"id"`
+	URL            string              `json:"url"`
+	Sources        []jsonSource        `json:"sources"`
+	SourceSummary  string              `json:"sourceSummary"`
+	SheetYears     []int               `json:"sheetYears"`
+	Names          []jsonName          `json:"names"`
+	Project        jsonProjectInfo     `json:"project"`
+	Years          []jsonYear          `json:"years"`
+	Loops          []jsonLoop          `json:"loops"`
+	Latest         jsonLatest          `json:"latest"`
+	PastParents    []jsonRelated       `json:"pastParents"`
+	SplitRelations []jsonSplitRelation `json:"splitRelations,omitempty"`
+	PrevLoop       *jsonPrevLoop       `json:"prevLoop"` // 一覧と同じ（loops[] のうち最新シートの 1 年前のもの）
+	Signals        []string            `json:"signals"`
+	Notes          []string            `json:"notes"`
+}
+
+// RecordedID と SheetYear は、1-5 の行を記載した事業とシート年度。
+type jsonSplitRelation struct {
+	jsonRelated
+	RecordedID string `json:"recordedId"`
 }
 
 // stateUnconfirmed は年度ごとの推移で、事業年度以降の予算年度（執行が未確定）を表す。
@@ -455,6 +464,7 @@ func nonNilStrings(s []string) []string {
 
 // jsonExporter は BuildMulti の 1 回の実行で JSON を書き出す。
 type jsonExporter struct {
+	splits     map[string][]jsonSplitRelation
 	out        string
 	head       func(kind string) jsonHead
 	known      map[string]bool
@@ -469,7 +479,8 @@ func newJSONExporter(out, generated string, known map[string]bool) (*jsonExporte
 		return nil, err
 	}
 	return &jsonExporter{
-		out: out, known: known, sheetYears: map[int]bool{},
+		splits: make(map[string][]jsonSplitRelation),
+		out:    out, known: known, sheetYears: map[int]bool{},
 		head: func(kind string) jsonHead {
 			return jsonHead{Schema: "zailoop.v1." + kind, Generated: generated, Attribution: render.Attribution, Disclaimer: render.Disclaimer}
 		},
@@ -506,6 +517,9 @@ func (e *jsonExporter) add(tl *lifecycle.Timeline, sm lifecycle.Summary) error {
 
 // finish は meta.json・index.json・search.json を書く。
 func (e *jsonExporter) finish(latestSheetYear int, th lifecycle.Thresholds) (int64, error) {
+	if err := e.writeSplitRelations(); err != nil {
+		return e.bytes, err
+	}
 	var sheetYears []int
 	for y := range e.sheetYears {
 		sheetYears = append(sheetYears, y)
@@ -543,6 +557,70 @@ func (e *jsonExporter) finish(latestSheetYear int, th lifecycle.Thresholds) (int
 		total += n
 	}
 	return total, nil
+}
+
+func (e *jsonExporter) collectSplits(sheets []*rs.Sheet) {
+	for _, sh := range sheets {
+		for _, r := range sh.Related {
+			var reverse string
+			switch r.Kind {
+			case "分割先":
+				reverse = "分割元"
+			case "分割元":
+				reverse = "分割先"
+			default:
+				continue
+			}
+			if !idPattern.MatchString(r.ID) {
+				continue
+			}
+			add := func(id string, related rs.Related) {
+				entry := jsonSplitRelation{relatedJSON(sh.FiscalYear, related, e.known), sh.Project.ID}
+				if !slices.Contains(e.splits[id], entry) {
+					e.splits[id] = append(e.splits[id], entry)
+				}
+			}
+			add(sh.Project.ID, r)
+			add(r.ID, rs.Related{ID: sh.Project.ID, Name: sh.Project.Name, Kind: reverse})
+		}
+	}
+}
+
+// 後から読んだシートが先行する事業を指す場合もある。全件を読み終えてから、対象事業の JSON だけに追記する。
+func (e *jsonExporter) writeSplitRelations() error {
+	for _, row := range e.index {
+		rels := e.splits[row.ID]
+		if len(rels) == 0 {
+			continue
+		}
+		path := filepath.Join(e.out, jsonDir, "p", row.ID+".json")
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		var p jsonProject
+		if err := json.Unmarshal(b, &p); err != nil {
+			return err
+		}
+		p.SplitRelations = rels
+		for i, lp := range p.Loops {
+			if lp.Verdict.Code != "unknown" || (lp.Reflection != "廃止" && lp.Reflection != "終了予定" && lp.Reflection != "予定通り終了") {
+				continue
+			}
+			for _, r := range rels {
+				if r.Kind == "分割先" && r.SheetYear == lp.SheetYear {
+					p.Loops[i].SplitNote = "この年度の表1-5に分割関係の記載があります。記載した事業ID・年度と分割先は splitRelations を参照してください。"
+					break
+				}
+			}
+		}
+		n, err := writeJSON(path, p)
+		if err != nil {
+			return err
+		}
+		e.bytes += n - int64(len(b))
+	}
+	return nil
 }
 
 func writeJSON(path string, v any) (int64, error) {

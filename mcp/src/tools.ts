@@ -226,6 +226,7 @@ export async function getProject(cache: Cache, id: string) {
     latest,
     // 金額がすべて 0 の事業で、古いシートにだけ書かれた親事業（どの年度のシートの記載かを添える。推定はしない）
     pastParents: cap(p.pastParents, "pastParents", omitted),
+    splitRelations: cap(p.splitRelations, "splitRelations", omitted),
     prevLoop: p.prevLoop,
     signals: labels(p.signals, meta.signals),
     notes: p.notes,
@@ -240,6 +241,7 @@ export async function getLifecycle(cache: Cache, id: string, sheetYear?: number)
   if (sheetYear !== undefined && loops.length === 0) {
     throw new NotFoundError(`予算事業ID ${id} には ${sheetYear} 年度のシートがありません（ある年度: ${p.sheetYears.join(", ")}）。`);
   }
+  const omitted: string[] = [];
   return {
     ...provenance(meta),
     id: p.id,
@@ -252,6 +254,8 @@ export async function getLifecycle(cache: Cache, id: string, sheetYear?: number)
     names: p.names,
     years: p.years,
     loops: loops.map((l) => ({ ...l, signals: labels(l.signals, meta.signals) })),
+    splitRelations: cap(p.splitRelations, "splitRelations", omitted),
+    omitted,
     prevLoop: p.prevLoop,
     verdicts: meta.verdicts,
     states: meta.states,
