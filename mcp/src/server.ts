@@ -48,9 +48,9 @@ export async function createServer(cache: Cache): Promise<McpServer> {
       ...meta.verdicts.map((v) => `ループ判定 ${v.code}（${v.label}）: ${v.description}`),
       ...meta.states.map((s) => `値の状態 ${s.code}（${s.label}）: ${s.description}`),
     ].join("\n");
-  } catch (e) {
-    // 未配置でも initialize / tools/list は使え、呼び出したツールが配置手順を案内する。
-    if (!(e instanceof DataMissingError)) throw e;
+  } catch {
+    // meta.json が読めなくても（未配置・HTTP エラー・JSON の破損）initialize / tools/list は使え、
+    // 定義を足さない固定の instructions で接続する。データの問題は呼び出したツールが返す。
   }
   const server = new McpServer({ name: "zailoop", version: "0.1.0" }, { instructions });
   const includeSources = z.boolean().optional().describe("元のCSVファイル名も返す。既定は年度と表番号");

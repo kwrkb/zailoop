@@ -21,8 +21,8 @@ const cache = new Cache(store);
 const handler = createMcpHandler(() => createServer(cache));
 let nextId = 1;
 
-async function rpc(method: string, params?: unknown): Promise<any> {
-  const res = await handler.fetch(
+async function rpc(method: string, params?: unknown, h: { fetch(req: Request): Promise<Response> } = handler): Promise<any> {
+  const res = await h.fetch(
     new Request("http://localhost/mcp", {
       method: "POST",
       headers: { host: "localhost", "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-06-18" },
@@ -55,6 +55,20 @@ test("initialize carries instructions that say the marks are not verdicts", asyn
   assert.match(r.result.instructions, /ループ判定 needs_review（反映要確認）/);
   assert.match(r.result.instructions, /値の状態 unconfirmed（未確定）/);
   assert.match(r.result.instructions, /disclaimer は言い換えたり省いたりせず全文をそのまま/);
+});
+
+test("initialize and tools/list work when meta.json fails to load", async () => {
+  const broken: Store = {
+    async get<T>(p: string): Promise<T | null> {
+      if (p === "meta.json") throw new Error("data/v1/meta.json: HTTP 500");
+      return store.get<T>(p);
+    },
+  };
+  const h = createMcpHandler(() => createServer(new Cache(broken)));
+  const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "0" } }, h);
+  assert.match(init.result.instructions, /不正・無駄・府省庁の評価を表すものではありません/);
+  const list = await rpc("tools/list", undefined, h);
+  assert.equal(list.result.tools.length, 3);
 });
 
 test("tool results carry attribution, disclaimer and the detail URL", async () => {
