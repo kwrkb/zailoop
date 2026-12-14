@@ -41,6 +41,9 @@ function labels(codes: string[], defs: Code[]): { code: string; label: string }[
 export interface SearchArgs {
   query: string;
   ministry?: string;
+  signal?: string;
+  verdict?: string;
+  loopSheetYear?: number;
   limit?: number;
   offset?: number;
 }
@@ -59,6 +62,7 @@ export interface SearchHit {
   execState: string;
   unused: number | null;
   signals: { code: string; label: string }[];
+  prevLoop: IndexRow["prevLoop"];
   matchedIn: string[];
   purposeExcerpt: string;
   url: string;
@@ -68,6 +72,9 @@ export interface SearchResult extends Provenance {
   query: string;
   terms: string[];
   ministry: string | null;
+  signal: string | null;
+  verdict: string | null;
+  loopSheetYear: number | null;
   total: number;
   offset: number;
   limit: number;
@@ -113,6 +120,11 @@ export function terms(query: string): string[] {
 
 export async function searchProjects(cache: Cache, args: SearchArgs): Promise<SearchResult> {
   const [meta, index, search] = await Promise.all([cache.must<Meta>("meta.json"), cache.must<Index>("index.json"), cache.must<Search>("search.json")]);
+  for (const [value, defs, name] of [[args.signal, meta.signals, "signal"], [args.verdict, meta.verdicts, "verdict"]] as const) {
+    if (value !== undefined && !defs.some((d) => d.code === value)) {
+      throw new NotFoundError(`${name} のコード「${value}」はありません。指定できるコード: ${defs.map((d) => d.code).join(", ")}`);
+    }
+  }
   const ts = terms(args.query);
   const ministry = args.ministry ? normalize(args.ministry) : "";
   const limit = Math.min(Math.max(args.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
@@ -121,6 +133,10 @@ export async function searchProjects(cache: Cache, args: SearchArgs): Promise<Se
   const hits: { p: Prepared; rank: number; matched: string[] }[] = [];
   for (const p of prepare(search)) {
     if (ministry && !p.fields[1][1].includes(ministry)) continue;
+    const row = rows.get(p.row.id);
+    if (args.signal !== undefined && !row?.signals.includes(args.signal)) continue;
+    if (args.verdict !== undefined && row?.prevLoop?.verdict.code !== args.verdict) continue;
+    if (args.loopSheetYear !== undefined && row?.prevLoop?.sheetYear !== args.loopSheetYear) continue;
     const matched = new Set<string>();
     let all = true;
     let inName = 0;
@@ -150,6 +166,9 @@ export async function searchProjects(cache: Cache, args: SearchArgs): Promise<Se
     query: args.query,
     terms: ts,
     ministry: args.ministry ?? null,
+    signal: args.signal ?? null,
+    verdict: args.verdict ?? null,
+    loopSheetYear: args.loopSheetYear ?? null,
     total: hits.length,
     offset,
     limit,
@@ -170,6 +189,7 @@ export async function searchProjects(cache: Cache, args: SearchArgs): Promise<Se
         execState: r?.execState ?? "missing",
         unused: r?.unused ?? null,
         signals: labels(r?.signals ?? [], meta.signals),
+        prevLoop: r?.prevLoop ?? null,
         matchedIn: matched,
         purposeExcerpt: p.row.purpose.length > EXCERPT ? p.row.purpose.slice(0, EXCERPT) + "…" : p.row.purpose,
         url: r?.url ?? meta.detailURL.replace("{id}", p.row.id),
