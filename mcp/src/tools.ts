@@ -119,17 +119,15 @@ function matchingPassages(row: SearchRow, fields: string[], ts: string[]): Searc
     name: row.names, ministry: [row.ministry], bureau: [row.bureau], purpose: [row.purpose], summary: [row.summary],
   };
   const matches: SearchHit["matches"] = [];
-  // 語ごと・欄ごとに 1 件。事業名は年度ごとの名前を空白なしで続けて照合するので、
-  // どの名前にも語がなければ、続けた文字列から抜き出す（名前の境目をまたいだ一致）。
   for (const field of fields) {
-    for (const term of ts) {
-      let excerpt: string | undefined;
-      for (const raw of originals[field]) {
-        excerpt = matchExcerpt(raw, term);
-        if (excerpt !== undefined) break;
+    fieldMatch: for (const raw of originals[field]) {
+      for (const term of ts) {
+        const excerpt = matchExcerpt(raw, term);
+        if (excerpt !== undefined) {
+          matches.push({ field, term, excerpt });
+          break fieldMatch;
+        }
       }
-      if (excerpt === undefined && field === "name") excerpt = matchExcerpt(row.names.join(" "), term);
-      if (excerpt !== undefined) matches.push({ field, term, excerpt });
     }
   }
   return matches;

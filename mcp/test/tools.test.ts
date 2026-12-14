@@ -85,21 +85,6 @@ test("search excerpts preserve the original match in each field, including late 
   assert.deepEqual(only.results[0].matches.map((m) => m.field), ["summary"]);
 });
 
-test("search excerpts cover every term in a field and names matched across the name boundary", async () => {
-  const base = fileStore(FIXTURE);
-  const c = new Cache({ async get<T>(path: string) {
-    if (path !== "search.json") return base.get<T>(path);
-    return { rows: [{ id: "884", names: ["地域医療", "DX推進事業"], purpose: "", ministry: "", bureau: "", summary: "デジタル化を進める補助金" }] } as T;
-  } });
-  const both = (await searchProjects(c, { query: "デジタル 補助" })).results[0];
-  assert.deepEqual(both.matches.map((m) => [m.field, m.term]), [["summary", "デジタル"], ["summary", "補助"]]);
-  const across = (await searchProjects(c, { query: "医療dx" })).results[0];
-  assert.deepEqual(across.matchedIn, ["name"]);
-  assert.equal(across.matches.length, 1);
-  assert.equal(across.matches[0].field, "name");
-  assert.match(across.matches[0].excerpt, /医療 DX/);
-});
-
 test("search requires every term (AND) and filters by ministry", async () => {
   const all = await searchProjects(cache(), { query: "事業", limit: MAX_LIMIT });
   assert.ok(all.total > 1);
