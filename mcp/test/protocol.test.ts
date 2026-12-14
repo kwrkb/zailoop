@@ -52,6 +52,8 @@ test("initialize carries instructions that say the marks are not verdicts", asyn
   const r = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "0" } });
   assert.match(r.result.instructions, /不正・無駄・府省庁の評価を表すものではありません/);
   assert.match(r.result.instructions, /attribution/);
+  assert.match(r.result.instructions, /ループ判定 needs_review（反映要確認）/);
+  assert.match(r.result.instructions, /値の状態 unconfirmed（未確定）/);
   assert.match(r.result.instructions, /disclaimer は言い換えたり省いたりせず全文をそのまま/);
 });
 
@@ -69,10 +71,17 @@ test("tool results carry attribution, disclaimer and the detail URL", async () =
   assert.deepEqual(text, v);
   const p = await call("get_project", { id: "884" });
   assert.equal(p.result.structuredContent.url, "https://zailoop.kwrkb.workers.dev/p/884.html");
-  assert.ok(p.result.structuredContent.sources[0].files.length > 0);
+  assert.ok(p.result.structuredContent.sources[0].tables.includes("1-2"));
+  assert.equal(p.result.structuredContent.readingNotes, undefined);
   const l = await call("get_lifecycle", { id: "884" });
   assert.match(l.result.structuredContent.attribution, /加工して作成/);
   assert.equal(l.result.structuredContent.sources.length, 3);
+  assert.equal(l.result.structuredContent.verdicts, undefined);
+  const original = JSON.parse(await readFile(join(dir, "p/884.json"), "utf8"));
+  for (const tool of ["get_project", "get_lifecycle"]) {
+    const full = await call(tool, { id: "884", includeSources: true });
+    assert.deepEqual(full.result.structuredContent.sources, original.sources);
+  }
 });
 
 test("invalid input, unknown id and out-of-range limit are errors", async () => {

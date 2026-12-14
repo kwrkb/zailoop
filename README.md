@@ -61,6 +61,8 @@ LLM のクライアント（ChatGPT・Claude など）から、予算事業を�
 | `get_project` | 予算事業ID | 最新のシートの ①要求〜⑥反映、目的・概要、支出先の上位、関連事業、兆候、元にした CSV |
 | `get_lifecycle` | 予算事業ID、シートの年度（任意） | 予算年度ごとの推移と、各シートの評価・反映が翌年度の当初予算にどうつながったか（ループ検証） |
 
+`get_project` と `get_lifecycle` は出典をシート年度と CSV の表番号で返します。ファイル名が必要なときは `includeSources: true` を指定してください。データの読み方と状態・ループ判定の定義は MCP 接続時の instructions に含まれます。
+
 ```sh
 ./zailoop build --years 2024,2025,2026 --out site --json-out mcp/public   # JSON は静的サイトの外に書く
 cd mcp && npm install && npm run verify   # 型検査・テスト（テストは testdata の抜粋だけを読む）

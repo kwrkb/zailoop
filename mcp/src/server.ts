@@ -2,7 +2,7 @@
 
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { Cache, DataMissingError } from "./data.ts";
+import { Cache, DataMissingError, type Meta } from "./data.ts";
 import { DEFAULT_LIMIT, MAX_LIMIT, NotFoundError, getLifecycle, getProject, searchProjects } from "./tools.ts";
 
 /** 1 回の応答の上限（文字数）。事業ごとの JSON は実データで最大 48KB 程度。 */
@@ -39,8 +39,21 @@ async function respond(fn: () => Promise<Record<string, unknown>>): Promise<Resu
   }
 }
 
-export function createServer(cache: Cache): McpServer {
-  const server = new McpServer({ name: "zailoop", version: "0.1.0" }, { instructions: INSTRUCTIONS });
+export async function createServer(cache: Cache): Promise<McpServer> {
+  let instructions = INSTRUCTIONS;
+  try {
+    const meta = await cache.must<Meta>("meta.json");
+    instructions += "\n" + [
+      ...meta.cautions,
+      ...meta.verdicts.map((v) => `ループ判定 ${v.code}（${v.label}）: ${v.description}`),
+      ...meta.states.map((s) => `値の状態 ${s.code}（${s.label}）: ${s.description}`),
+    ].join("\n");
+  } catch (e) {
+    // 未配置でも initialize / tools/list は使え、呼び出したツールが配置手順を案内する。
+    if (!(e instanceof DataMissingError)) throw e;
+  }
+  const server = new McpServer({ name: "zailoop", version: "0.1.0" }, { instructions });
+  const includeSources = z.boolean().optional().describe("元のCSVファイル名も返す。既定は年度と表番号");
 
   server.registerTool(
     "search_projects",
@@ -65,10 +78,10 @@ export function createServer(cache: Cache): McpServer {
       title: "予算事業の詳細",
       description:
         "1 つの予算事業について、最新のレビューシートの各段階（①要求 ②成立 ③執行 ④不用・繰越 ⑤評価 ⑥翌年度への反映）、事業の目的・概要、支出先の上位、関連事業（古いシートにだけ書かれた親事業は pastParents にシートの年度つきで）、兆候、元にした CSV（出典）を返す。",
-      inputSchema: z.object({ id: ID }),
+      inputSchema: z.object({ id: ID, includeSources }),
       annotations: READ_ONLY,
     },
-    async ({ id }) => respond(() => getProject(cache, id)),
+    async ({ id, includeSources }) => respond(() => getProject(cache, id, includeSources)),
   );
 
   server.registerTool(
@@ -79,11 +92,12 @@ export function createServer(cache: Cache): McpServer {
         "1 つの予算事業について、予算年度ごとの要求・当初・現額・執行の推移と、各年度のシートの評価・反映が翌年度の当初予算にどうつながったか（ループ検証）を返す。sheetYear を指定すると、その年度のシートのループだけを返す。",
       inputSchema: z.object({
         id: ID,
+        includeSources,
         sheetYear: z.number().int().min(2000).max(2100).optional().describe("ループを絞るレビューシートの年度（例: 2025）"),
       }),
       annotations: READ_ONLY,
     },
-    async ({ id, sheetYear }) => respond(() => getLifecycle(cache, id, sheetYear)),
+    async ({ id, sheetYear, includeSources }) => respond(() => getLifecycle(cache, id, sheetYear, includeSources)),
   );
 
   return server;
