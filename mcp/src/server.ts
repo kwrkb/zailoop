@@ -51,6 +51,9 @@ export function createServer(cache: Cache): McpServer {
       inputSchema: z.object({
         query: z.string().trim().min(1).max(100).describe("探す語。空白で区切ると AND（最大 5 語）"),
         ministry: z.string().trim().min(1).max(40).optional().describe("府省庁で絞る（部分一致。例: 厚生労働省）"),
+        signal: z.string().trim().min(1).max(64).optional().describe("兆候のコードで絞る（例: low_execution）"),
+        verdict: z.string().trim().min(1).max(64).optional().describe("各事業の prevLoop の判定コードで絞る（例: needs_review）。同じ年度を比べるときは loopSheetYear も指定する"),
+        loopSheetYear: z.number().int().min(2000).max(2100).optional().describe("prevLoop の反映状況が記載されたシート年度で絞る（例: 2025 なら 2025→2026 の比較）"),
         limit: z.number().int().min(1).max(MAX_LIMIT).optional().describe(`返す件数（既定 ${DEFAULT_LIMIT}、最大 ${MAX_LIMIT}）`),
         offset: z.number().int().min(0).max(10_000).optional().describe("何件目から返すか（前の結果の nextOffset）"),
       }),
