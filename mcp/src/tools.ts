@@ -60,6 +60,7 @@ export interface SearchHit {
   unused: number | null;
   signals: { code: string; label: string }[];
   matchedIn: string[];
+  matches: { field: string; term: string; excerpt: string }[];
   purposeExcerpt: string;
   url: string;
 }
@@ -82,6 +83,55 @@ interface Prepared {
 }
 
 const prepared = new WeakMap<Search, Prepared[]>();
+
+// 正規化した文字列の位置を原文の書記素境界に戻す（半角カナ＋濁点や合字は長さが変わる）。
+const graphemes = new Intl.Segmenter("ja", { granularity: "grapheme" });
+
+function matchExcerpt(raw: string, term: string): string | undefined {
+  const literal = raw.indexOf(term);
+  if (literal >= 0) return passage(raw, literal, literal + term.length);
+  const pos = normalize(raw).indexOf(term);
+  if (pos < 0) return;
+  let normalizedOffset = 0;
+  let start = -1;
+  let end = 0;
+  for (const { segment, index } of graphemes.segment(raw)) {
+    normalizedOffset += normalize(segment).length;
+    if (start < 0 && normalizedOffset > pos) start = index;
+    if (normalizedOffset >= pos + term.length) {
+      end = index + segment.length;
+      break;
+    }
+  }
+  if (start < 0 || end <= start) return;
+  return passage(raw, start, end);
+}
+
+function passage(raw: string, start: number, end: number): string {
+  // 全角半角の混在や長い空白を含んでも、抜粋自体は原文の連続した部分にする。
+  const left = Math.max(0, start - 32, Math.min(start, end - EXCERPT));
+  const right = Math.min(raw.length, Math.max(start + 64, end + 24), left + EXCERPT);
+  return raw.slice(left, right).replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/gu, "");
+}
+
+function matchingPassages(row: SearchRow, fields: string[], ts: string[]): SearchHit["matches"] {
+  const originals: Record<string, string[]> = {
+    name: row.names, ministry: [row.ministry], bureau: [row.bureau], purpose: [row.purpose], summary: [row.summary],
+  };
+  const matches: SearchHit["matches"] = [];
+  for (const field of fields) {
+    fieldMatch: for (const raw of originals[field]) {
+      for (const term of ts) {
+        const excerpt = matchExcerpt(raw, term);
+        if (excerpt !== undefined) {
+          matches.push({ field, term, excerpt });
+          break fieldMatch;
+        }
+      }
+    }
+  }
+  return matches;
+}
 
 function prepare(search: Search): Prepared[] {
   let p = prepared.get(search);
@@ -171,6 +221,7 @@ export async function searchProjects(cache: Cache, args: SearchArgs): Promise<Se
         unused: r?.unused ?? null,
         signals: labels(r?.signals ?? [], meta.signals),
         matchedIn: matched,
+        matches: matchingPassages(p.row, matched, ts),
         purposeExcerpt: p.row.purpose.length > EXCERPT ? p.row.purpose.slice(0, EXCERPT) + "…" : p.row.purpose,
         url: r?.url ?? meta.detailURL.replace("{id}", p.row.id),
       };
