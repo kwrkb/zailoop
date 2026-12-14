@@ -604,12 +604,12 @@ func (e *jsonExporter) writeSplitRelations() error {
 		}
 		p.SplitRelations = rels
 		for i, lp := range p.Loops {
-			if lp.Verdict.Code != "unknown" || (lp.Reflection != "廃止" && lp.Reflection != "終了予定" && lp.Reflection != "予定通り終了") {
+			if lp.Verdict.Code != "unknown" || !lifecycle.EndsProject(lp.Reflection) {
 				continue
 			}
 			for _, r := range rels {
 				if r.Kind == "分割先" && r.SheetYear == lp.SheetYear {
-					p.Loops[i].SplitNote = "この年度の表1-5に分割関係の記載があります。記載した事業ID・年度と分割先は splitRelations を参照してください。"
+					p.Loops[i].SplitNote = "この年度のレビューシートの表1-5（この事業または相手の事業のシート）に分割の記載があります。記載した事業ID・年度と分割先は splitRelations を参照してください。"
 					break
 				}
 			}
