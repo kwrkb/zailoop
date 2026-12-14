@@ -47,7 +47,7 @@ export function createServer(cache: Cache): McpServer {
     {
       title: "予算事業を探す",
       description:
-        "予算事業を語で探す。事業名・府省庁・局・事業の目的・概要の文字列一致で、空白で区切った語をすべて含む事業を返す（例: 「医療DX」「法教育」「デジタル庁 システム」）。matches は一致した欄ごとの原文抜粋と正規化した一致語。結果には執行が確定した最新の予算年度の当初・現額・執行・執行率・不用と兆候が入る。結果の id を get_project / get_lifecycle に渡す。全件の集計や合算はしない。",
+        "予算事業を語で探す。事業名・府省庁・局・事業の目的・概要の文字列一致で、空白で区切った語をすべて含む事業を返す（例: 「医療DX」「法教育」「デジタル庁 システム」）。matches は一致した語と欄の組ごとの原文抜粋と正規化した一致語。結果には執行が確定した最新の予算年度の当初・現額・執行・執行率・不用と兆候が入る。結果の id を get_project / get_lifecycle に渡す。全件の集計や合算はしない。",
       inputSchema: z.object({
         query: z.string().trim().min(1).max(100).describe("探す語。空白で区切ると AND（最大 5 語）"),
         ministry: z.string().trim().min(1).max(40).optional().describe("府省庁で絞る（部分一致。例: 厚生労働省）"),
