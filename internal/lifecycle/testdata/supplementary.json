@@ -1,0 +1,26 @@
+[
+  {
+    "id": "19879",
+    "sheetYear": 2026,
+    "request": 83261000,
+    "initial": 1366000,
+    "supplementary": 332456000,
+    "current": 747676000,
+    "executed": 310833573,
+    "rate": 0.416,
+    "carriedOut": 332456000,
+    "derived": true
+  },
+  {
+    "id": "2246",
+    "sheetYear": 2024,
+    "request": 1372000000,
+    "initial": 0,
+    "supplementary": 25105869000,
+    "current": 30698363000,
+    "executed": 4106243504,
+    "rate": 0.13376,
+    "carriedOut": 0,
+    "derived": false
+  }
+]

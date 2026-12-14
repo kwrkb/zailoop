@@ -111,6 +111,9 @@ func text(p *printer, lc *lifecycle.Lifecycle) {
 	if e.State == lifecycle.StateOK {
 		p.kv("当初予算", Yen(e.Initial))
 		p.kv("補正予算", Yen(e.Supplementary))
+		if e.RequestCoveredWithSupplementary {
+			p.kv("要求額との比較", "当初と補正の合計が概算要求額以上")
+		}
 		p.kv("前年度繰越", Yen(e.CarriedIn))
 		p.kv("予備費等", Yen(e.Reserve))
 		p.kv("歳出予算現額", Yen(e.Current))
@@ -135,6 +138,9 @@ func text(p *printer, lc *lifecycle.Lifecycle) {
 	case lifecycle.StateOK:
 		p.kv("執行額", Yen(x.Executed))
 		p.kv("執行率", Ratio(x.Rate))
+		if x.RateExCarried.Valid {
+			p.kv("参考・翌年度繰越を除いた執行率", Ratio(x.RateExCarried)+CarriedOutNote(lc.Settlement))
+		}
 	case lifecycle.StateNotComputable:
 		p.kv("執行額", Yen(x.Executed)+"（歳出予算現額が 0 以下）")
 		p.kv("執行率", "—（算出対象外）")

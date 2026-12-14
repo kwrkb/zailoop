@@ -65,3 +65,5 @@ index.html に埋め込んでいる一覧 JSON（キーが `n`, `rq` などの�
   - 推移の金額とループ検証のラベル、出典の要約が同じ build の詳細ページに出ていること
   - 未確定の年度、反映額の符号、0 と null の区別、古いシートにしかない事業、2^53 を超える金額で止まること
 - 実データでは、main と比べて HTML の差は生成時刻だけ（2026-12-13、3 年結合）
+
+最新シートの `latest.enacted.requestCoveredWithSupplementary` は、有効な正の要求額に対して当初が要求未満で、正の補正を加えると要求額以上になる場合に true。`latest.execution.execRateExCarried` は執行額 ÷（現額 − 翌年度繰越）の参考値（小数）。必要な額が欠ける、分母が正でない、繰越または執行額が負、執行額が分母を超える場合は null。繰越の導出元は `latest.settlement.carriedOutDerived` で確認できる。低執行の判定は従来どおりシートの `latest.execution.rate` に基づく。

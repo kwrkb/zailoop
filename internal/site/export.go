@@ -277,21 +277,23 @@ type jsonLatest struct {
 		State  string `json:"state"`
 	} `json:"request"`
 	Enacted struct {
-		FY            int        `json:"fy"`
-		Initial       *int64     `json:"initial"`
-		Supplementary *int64     `json:"supplementary"`
-		CarriedIn     *int64     `json:"carriedIn"`
-		Reserve       *int64     `json:"reserve"`
-		Current       *int64     `json:"current"`
-		State         string     `json:"state"`
-		Items         []jsonItem `json:"items"`
-		Notes         string     `json:"notes"`
+		RequestCoveredWithSupplementary bool       `json:"requestCoveredWithSupplementary"`
+		FY                              int        `json:"fy"`
+		Initial                         *int64     `json:"initial"`
+		Supplementary                   *int64     `json:"supplementary"`
+		CarriedIn                       *int64     `json:"carriedIn"`
+		Reserve                         *int64     `json:"reserve"`
+		Current                         *int64     `json:"current"`
+		State                           string     `json:"state"`
+		Items                           []jsonItem `json:"items"`
+		Notes                           string     `json:"notes"`
 	} `json:"enacted"`
 	Execution struct {
-		FY       int      `json:"fy"`
-		Executed *int64   `json:"executed"`
-		Rate     *float64 `json:"rate"`
-		State    string   `json:"state"`
+		RateExCarried *float64 `json:"execRateExCarried"`
+		FY            int      `json:"fy"`
+		Executed      *int64   `json:"executed"`
+		Rate          *float64 `json:"rate"`
+		State         string   `json:"state"`
 	} `json:"execution"`
 	Settlement struct {
 		FY                int    `json:"fy"`
@@ -672,6 +674,7 @@ func latestJSON(c *yenConv, lc *lifecycle.Lifecycle, known map[string]bool) json
 	}
 
 	en := lc.Enacted
+	l.Enacted.RequestCoveredWithSupplementary = en.RequestCoveredWithSupplementary
 	l.Enacted.FY, l.Enacted.State, l.Enacted.Notes, l.Enacted.Items = en.FiscalYear, stateCode(en.State), en.Notes, []jsonItem{}
 	if en.State == lifecycle.StateOK {
 		l.Enacted.Initial, l.Enacted.Supplementary, l.Enacted.CarriedIn = c.yen(en.Initial), c.yen(en.Supplementary), c.yen(en.CarriedIn)
@@ -682,6 +685,7 @@ func latestJSON(c *yenConv, lc *lifecycle.Lifecycle, known map[string]bool) json
 	}
 
 	ex := lc.Execution
+	l.Execution.RateExCarried = ratioPtr(ex.RateExCarried)
 	l.Execution.FY, l.Execution.State = ex.FiscalYear, stateCode(ex.State)
 	l.Execution.Executed, l.Execution.Rate = c.yen(ex.Executed), ratioPtr(ex.Rate)
 
