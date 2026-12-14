@@ -63,6 +63,28 @@ test("search with no hits returns an empty list, not an error", async () => {
   assertProvenance(r);
 });
 
+test("search excerpts preserve the original match in each field, including late normalized terms", async () => {
+  const summary = "概要".repeat(200) + "医療ＤＸとﾊﾟｲﾛｯﾄ事業";
+  const base = fileStore(FIXTURE);
+  const c = new Cache({ async get<T>(path: string) {
+    if (path !== "search.json") return base.get<T>(path);
+    return { rows: [{ id: "884", names: ["法教育"], purpose: "別の目的", ministry: "", bureau: "", summary }] } as T;
+  } });
+  for (const term of ["医療dx", "パイロット"]) {
+    const page = await searchProjects(c, { query: "法教育 " + term });
+    const hit = page.results[0];
+    assert.deepEqual(hit.matchedIn, ["name", "summary"]);
+    assert.equal(hit.matches[0].excerpt, "法教育");
+    const m = hit.matches[1];
+    assert.equal(m.field, "summary");
+    assert.equal(m.term, term);
+    assert.ok(m.excerpt.includes(term === "医療dx" ? "医療ＤＸ" : "ﾊﾟｲﾛｯﾄ"));
+    assert.ok(summary.includes(m.excerpt) && m.excerpt.length <= 160);
+  }
+  const only = await searchProjects(c, { query: "医療dx" });
+  assert.deepEqual(only.results[0].matches.map((m) => m.field), ["summary"]);
+});
+
 test("search requires every term (AND) and filters by ministry", async () => {
   const all = await searchProjects(cache(), { query: "事業", limit: MAX_LIMIT });
   assert.ok(all.total > 1);
