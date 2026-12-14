@@ -22,11 +22,14 @@
 - 一覧 JSON のキーは `internal/site/index.go` の `Row`、デコードは `web/src/data.ts`
 - `build --json-out mcp/public` で `mcp/public/data/v1/`（meta / index / search / p/<ID>.json）も書く（`--out` の中は不可）。外部向けの型と詰め替えは `internal/site/export.go`、仕様は `docs/json-v1.md`。公開サイトの URL は `render.SiteURL`。既定では書かない（3 年結合で約 6,700 ファイル・約 100MB）
 - 当初予算が 0 で補正予算がある事業は、JSON の `sp`（補正、0 以外のときだけ）を一覧の当初セルに「補正 ○円」と添え、詳細の要点にも 1 文足す
+- 分割関係（1-5 の分割先・分割元）は 2 段階で書く。`site.go` が事業ごとに `jsonExporter.collectSplits` で逆引きも含めて集め、全事業の `p/<ID>.json` を書いた後に `writeSplitRelations` が該当する事業の JSON だけを読み直して `splitRelations` と `loops[].splitNote` を足す（後から読んだシートが先の事業を指すため）。HTML・CLI には出さない
 
 ## MCP（mcp/、試作）
 
 - 別 Worker `zailoop-mcp`（`mcp/wrangler.jsonc`）。`public/data/v1/` を静的アセット（binding `ASSETS`、`run_worker_first`）として持ち、`/mcp` 以外は 404
-- `src/index.ts` 入口（`agents/mcp/server` の `createMcpHandler`、リクエストごとにサーバを作る stateless 方式）、`src/server.ts` ツールの登録と入力の検証（zod）、`src/tools.ts` ツールの中身（SDK に依存しない）、`src/data.ts` JSON の型と読み込み（meta / index / search は isolate 内で使い回す）
+- `src/index.ts` 入口（`agents/mcp/server` の `createMcpHandler`、リクエストごとにサーバを作る stateless 方式）、`src/server.ts` ツールの登録と入力の検証（zod）。`createServer` は meta.json の cautions・verdicts・states を接続時の instructions に足す（読めなければ固定の文だけで接続し、データの問題はツールが返す）。応答には出現した状態のラベルだけを返す、`src/tools.ts` ツールの中身（SDK に依存しない）、`src/data.ts` JSON の型と読み込み（meta / index / search は isolate 内で使い回す）
+- 出典の `sources` は既定で `{sheetYear, tables}`（表番号だけ）、`includeSources: true` で JSON の `files`（ファイル名）をそのまま返す（`tools.ts` の `sourcesFor`）
+- `search_projects` の絞り込み: `ministry`・`signal`・`verdict`・`loopSheetYear`（後の 2 つは index の `prevLoop`）。一致した欄の原文抜粋 `matches` は `matchingPassages`（欄ごとに最初に見つかった語の 1 件、正規化前の原文に位置を戻す）。長い配列は `cap()` で先頭 `MAX_ITEMS` 件
 - テストは `node --test`。`test/tools.test.ts` は中身、`test/protocol.test.ts` は同じ handler に JSON-RPC を投げる。読むのは `test/fixtures/data/v1/`（testdata から Go の `TestMCPFixture` で作り、古ければ Go のテストが落ちる）
 - 3 年結合の実データ（Node で計測）: 検索は初回 約 340ms（JSON の読み込みと前処理）、2 回目から 13〜28ms、詳細・推移は数 ms、ヒープ 約 86MB
 - Workers で実測（2026-12-13、`wrangler tail` の cpuTime）: isolate で最初の検索は 152〜261ms、2 回目からの検索は 8〜25ms、詳細・推移は 4〜31ms。29 回すべて outcome ok（CPU 上限の超過で止められたものは 0）。Worker の起動は 122ms
@@ -78,6 +81,9 @@
 ## 年度の対応（lifecycle）
 
 事業年度 S のシートで N = S − 1 を軸にする。① 要求は予算年度 N−1 行の翌年度要求額、②③④ は予算年度 N 行、⑥ の次年度要求は予算年度 N+1 行の翌年度要求額（= FY N+2）。
+
+- 参考値（判定には使わない）: `Enacted.RequestCoveredWithSupplementary`（当初は要求未満で、補正を足すと要求以上）、`Execution.RateExCarried`（執行額 ÷（現額 − 翌年度繰越）。繰越が欠ける・負・現額以上、執行額が負・分母を超えるときは無効）。JSON は `requestCoveredWithSupplementary`・`execRateExCarried`
+- 終了を表す反映状況（廃止・終了予定・予定通り終了）は `lifecycle.EndsProject`。ループ判定と JSON の分割の案内が共用する
 
 ## 開発用の補助（`.claude/`、`//go:build ignore`）
 
