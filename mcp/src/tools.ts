@@ -267,10 +267,12 @@ async function loadProject(cache: Cache, id: string): Promise<{ meta: Meta; p: P
 
 /** 長い配列は先頭だけ返し、省いた件数を書く（応答の大きさの上限）。 */
 export const MAX_ITEMS = 30;
-function cap<T>(xs: T[] | undefined, what: string, omitted: string[]): T[] {
+/** 分割関係（逆引きを含む）は詳細ページに一覧がないので、詳細ページへは案内しない。 */
+const SPLIT_REST = "残りは返していない。詳細ページにも逆引きの分を含む一覧はない";
+function cap<T>(xs: T[] | undefined, what: string, omitted: string[], rest = "残りは詳細ページ"): T[] {
   const a = xs ?? [];
   if (a.length > MAX_ITEMS) {
-    omitted.push(`${what}: 先頭 ${MAX_ITEMS} 件だけ（全 ${a.length} 件。残りは詳細ページ）`);
+    omitted.push(`${what}: 先頭 ${MAX_ITEMS} 件だけ（全 ${a.length} 件。${rest}）`);
     return a.slice(0, MAX_ITEMS);
   }
   return a;
@@ -305,6 +307,7 @@ export async function getProject(cache: Cache, id: string, includeSources = fals
     latest,
     // 金額がすべて 0 の事業で、古いシートにだけ書かれた親事業（どの年度のシートの記載かを添える。推定はしない）
     pastParents: cap(p.pastParents, "pastParents", omitted),
+    splitRelations: cap(p.splitRelations, "splitRelations", omitted, SPLIT_REST),
     prevLoop: p.prevLoop,
     signals: labels(p.signals, meta.signals),
     notes: p.notes,
@@ -322,6 +325,7 @@ export async function getLifecycle(cache: Cache, id: string, sheetYear?: number,
   if (sheetYear !== undefined && loops.length === 0) {
     throw new NotFoundError(`予算事業ID ${id} には ${sheetYear} 年度のシートがありません（ある年度: ${p.sheetYears.join(", ")}）。`);
   }
+  const omitted: string[] = [];
   return {
     ...provenance(meta),
     id: p.id,
@@ -334,6 +338,8 @@ export async function getLifecycle(cache: Cache, id: string, sheetYear?: number,
     names: p.names,
     years: p.years,
     loops: loops.map((l) => ({ ...l, signals: labels(l.signals, meta.signals) })),
+    splitRelations: cap(p.splitRelations, "splitRelations", omitted, SPLIT_REST),
+    omitted,
     prevLoop: p.prevLoop,
     states: stateLabels(p.years.flatMap((year) => [year.execState, year.unusedState]), meta),
     notes: p.notes,

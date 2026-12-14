@@ -124,6 +124,39 @@ func TestBuildJSONHeadAndFiles(t *testing.T) {
 	}
 }
 
+func TestSplitRelationKeepsRecordingSheetInBothDirections(t *testing.T) {
+	destination := &rs.Sheet{FiscalYear: 2026, Project: rs.Project{ID: "19879", Name: "分割先の事業"}}
+	source := &rs.Sheet{FiscalYear: 2024, Project: rs.Project{ID: "2246", Name: "分割元の事業"},
+		Evaluation: rs.Evaluation{Reflection: "終了予定"},
+		Related:    []rs.Related{{ID: "19879", Kind: "分割先", Name: destination.Project.Name}},
+	}
+	unrelated := &rs.Sheet{FiscalYear: 2024, Project: rs.Project{ID: "42", Name: destination.Project.Name}}
+	root := t.TempDir()
+	if _, err := BuildMulti(multiSheetSource{{destination}, {source}, {unrelated}}, t.TempDir(), Options{JSONRoot: root}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ id, other, kind string }{{"2246", "19879", "分割先"}, {"19879", "2246", "分割元"}, {"42", "", ""}} {
+		var p jsonProject
+		readJSON(t, filepath.Join(root, jsonDir, "p", tc.id+".json"), &p)
+		if tc.other == "" {
+			if len(p.SplitRelations) != 0 {
+				t.Fatal(p.SplitRelations)
+			}
+			continue
+		}
+		if len(p.SplitRelations) != 1 {
+			t.Fatal(p.SplitRelations)
+		}
+		r := p.SplitRelations[0]
+		if r.ID != tc.other || r.Kind != tc.kind || r.SheetYear != 2024 || r.RecordedID != "2246" {
+			t.Fatal(r)
+		}
+		if p.Loops[0].Verdict.Code != "unknown" || (p.Loops[0].SplitNote != "") != (tc.id == "2246") {
+			t.Fatal(p.Loops)
+		}
+	}
+}
+
 // index.json は index.html に埋め込んだ一覧と、同じ事業・同じ値・同じ判定になる。
 func TestBuildJSONIndexMatchesEmbedded(t *testing.T) {
 	out, root := buildTestdataJSON(t, 2024, 2025, 2026)
