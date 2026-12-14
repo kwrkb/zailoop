@@ -39,15 +39,11 @@ func TestSupplementaryBudgetContext(t *testing.T) {
 			if !s.Has(SignalRequestGap) || !s.Has(SignalLowExecution) || !lc.Enacted.RequestCoveredWithSupplementary || lc.Execution.Rate.Value != c.Rate {
 				t.Fatal(s, lc.Enacted, lc.Execution)
 			}
-			// 繰越 0 円（2246）では参考値がシートの執行率と同じになるので出さない。
-			if r := lc.Execution.RateExCarried; c.CarriedOut == 0 {
-				if r.Valid {
-					t.Fatalf("繰越 0 円で参考値あり: %v", r)
-				}
-			} else if !r.Valid || math.Abs(r.Value-0.749) > 0.001 {
+			want := map[string]float64{"19879": 0.749, "2246": 0.134}[c.ID]
+			if r := lc.Execution.RateExCarried; !r.Valid || math.Abs(r.Value-want) > 0.001 {
 				t.Fatal(r)
 			}
-			for _, invalid := range []rs.Yen{{}, y(-1), y(0), y(c.Current), y(c.Current - 1)} {
+			for _, invalid := range []rs.Yen{{}, y(-1), y(c.Current), y(c.Current - 1)} {
 				sh.Budgets[1].Total.CarriedOut = invalid
 				if Build(sh, Options{}).Execution.RateExCarried.Valid {
 					t.Errorf("繰越 %+v で参考値あり", invalid)

@@ -55,7 +55,7 @@ index.html に埋め込んでいる一覧 JSON（キーが `n`, `rq` などの�
 | `pastParents` | 古いシートにだけ親事業として記載があるもの（シートの年度つき） |
 | `prevLoop`, `signals`, `notes` | 一覧と同じ判定（根拠つき）と兆候、シート間の差の注記 |
 
-最新シートの `latest.enacted.requestCoveredWithSupplementary` は、有効な正の要求額に対して当初が要求未満で、正の補正を加えると要求額以上になる場合に true。`latest.execution.execRateExCarried` は執行額 ÷（現額 − 翌年度繰越）の参考値（小数）。必要な額が欠ける、分母が正でない、翌年度繰越が 0 以下、執行額が負、執行額が分母を超える場合は null。繰越の導出元は `latest.settlement.carriedOutDerived` で確認できる。低執行の判定は従来どおりシートの `latest.execution.rate` に基づく。
+最新シートの `latest.enacted.requestCoveredWithSupplementary` は、有効な正の要求額に対して当初が要求未満で、正の補正を加えると要求額以上になる場合に true。`latest.execution.execRateExCarried` は執行額 ÷（現額 − 翌年度繰越）の参考値（小数）。必要な額が欠ける、分母が正でない、繰越または執行額が負、執行額が分母を超える場合は null。繰越の導出元は `latest.settlement.carriedOutDerived` で確認できる。低執行の判定は従来どおりシートの `latest.execution.rate` に基づく。
 
 関連事業の `hasPage` は、同じ build でその事業のページを書いたかどうか。
 
