@@ -13,5 +13,7 @@
     "binding": "ASSETS",
     "run_worker_first": true
   },
+  // 有料プランの CPU 時間は従量課金で既定の上限は 30 秒。実測の最大（初回検索 261ms）の約 4 倍で止める（VISION 15）
+  "limits": { "cpu_ms": 1000 },
   "observability": { "enabled": true }
 }
