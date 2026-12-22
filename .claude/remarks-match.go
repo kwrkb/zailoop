@@ -169,7 +169,11 @@ func main() {
 		if col("予算年度") != strconv.Itoa(fy) {
 			return
 		}
-		if n, ok := yen(col("執行額（合計）")); ok && n >= executed[col("予算事業ID")] {
+		v := col("執行額（合計）")
+		if v == "" {
+			v = "0" // 新形式は 0 を空欄で書く。旧形式の会計別行も空欄だが、合計行の額が残る
+		}
+		if n, ok := yen(v); ok && n >= executed[col("予算事業ID")] {
 			executed[col("予算事業ID")] = n
 		}
 	})
