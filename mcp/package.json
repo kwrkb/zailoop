@@ -24,6 +24,6 @@
     "wrangler": "4.177.0"
   },
   "allowScripts": {
-    "workerd@1.20261127.1": true
+    "workerd@1.20261217.1": true
   }
 }
