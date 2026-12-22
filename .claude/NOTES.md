@@ -31,6 +31,7 @@
 - 出典の `sources` は既定で `{sheetYear, tables}`（表番号だけ）、`includeSources: true` で JSON の `files`（ファイル名）をそのまま返す（`tools.ts` の `sourcesFor`）
 - `search_projects` の絞り込み: `ministry`・`signal`・`verdict`・`loopSheetYear`（後の 2 つは index の `prevLoop`）。一致した欄の原文抜粋 `matches` は `matchingPassages`（欄ごとに最初に見つかった語の 1 件、正規化前の原文に位置を戻す）。長い配列は `cap()` で先頭 `MAX_ITEMS` 件
 - テストは `node --test`。`test/tools.test.ts` は中身、`test/protocol.test.ts` は同じ handler に JSON-RPC を投げる。読むのは `test/fixtures/data/v1/`（testdata から Go の `TestMCPFixture` で作り、古ければ Go のテストが落ちる）
+- `mcp/package.json` の `allowScripts` は `workerd@<版>` と版まで指定する。`wrangler` を上げると lock の `workerd` も変わるので、キーを同じ版に直す（ずれると `npm ci` が install-scripts の警告を出す）
 - 3 年結合の実データ（Node で計測）: 検索は初回 約 340ms（JSON の読み込みと前処理）、2 回目から 13〜28ms、詳細・推移は数 ms、ヒープ 約 86MB
 - Workers で実測（2026-12-13、`wrangler tail` の cpuTime）: isolate で最初の検索は 152〜261ms、2 回目からの検索は 8〜25ms、詳細・推移は 4〜31ms。29 回すべて outcome ok（CPU 上限の超過で止められたものは 0）。Worker の起動は 122ms
 
