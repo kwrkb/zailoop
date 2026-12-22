@@ -2,7 +2,7 @@
 
 予算事業レビューシートの公開 CSV から、1 つの予算事業の「要求 → 成立 → 執行 → 決算 → 評価 → 翌年度反映」を 1 画面で表示する Go CLI です。
 
-公開中のサイト: https://zailoop.kwrkb.workers.dev
+公開中のサイト: https://zailoop.kwrkb.com
 
 ## インストール
 
@@ -48,7 +48,7 @@ cd web && npm install && npm run verify   # 型検査・テスト・バンドル
 ./zailoop build --years 2024,2025,2026 --out site
 printf '/ /index.html 200\n' > site/_redirects   # build は既存ファイルを消さないので初回だけ
 npx wrangler login                                # 初回だけ
-npx wrangler deploy                               # https://zailoop.kwrkb.workers.dev
+npx wrangler deploy                               # https://zailoop.kwrkb.com
 ```
 
 ## 読み取り専用 MCP（試作）

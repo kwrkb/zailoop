@@ -63,6 +63,12 @@ func TestBuild(t *testing.T) {
 			t.Errorf("%s: missing link to the repository", f)
 		}
 	}
+	for f, path := range map[string]string{"index.html": "", "list.html": "list.html", "terms.html": "terms.html", "p/884.html": "p/884.html", "p/11.html": "p/11.html"} {
+		b, _ := os.ReadFile(filepath.Join(out, f))
+		if want := `<link rel="canonical" href="https://zailoop.kwrkb.com/` + path + `">`; strings.Count(string(b), `rel="canonical"`) != 1 || !strings.Contains(string(b), want) {
+			t.Errorf("%s: want exactly one %s", f, want)
+		}
+	}
 	zero, _ := os.ReadFile(filepath.Join(out, "p", "11.html"))
 	for _, want := range []string{`id="obligations"`, "2,681,959,000 円", "<summary>備考</summary>", "「開発・整備関連」",
 		`href="https://www.soumu.go.jp/main_content/000211868.pdf"`} {
@@ -162,6 +168,12 @@ func TestBuildMultiYear(t *testing.T) {
 		}
 	}
 	// 1937 は金額欄がすべて 0 で、1-5 に親事業 1936 がある。1936 は抜粋にないのでリンクにしない
+	for f, path := range map[string]string{"index.html": "", "list.html": "list.html", "terms.html": "terms.html", "p/884.html": "p/884.html", "p/11.html": "p/11.html"} {
+		b, _ := os.ReadFile(filepath.Join(out, f))
+		if want := `<link rel="canonical" href="https://zailoop.kwrkb.com/` + path + `">`; strings.Count(string(b), `rel="canonical"`) != 1 || !strings.Contains(string(b), want) {
+			t.Errorf("%s: want exactly one %s", f, want)
+		}
+	}
 	zero, _ := os.ReadFile(filepath.Join(out, "p", "1937.html"))
 	for _, want := range []string{"金額がすべて 0 の事業", "医療提供体制推進事業（予算事業ID 1936）", "その他特記事項", "その他特記事項（予算年度2021）: 医療提供体制推進事業費補助金23,948,718千円の内数", "<dt>親事業</dt>"} {
 		if !strings.Contains(string(zero), want) {

@@ -3,6 +3,9 @@
 {
   "name": "zailoop",
   "compatibility_date": "2026-09-23",
+  // 正の URL は zailoop.kwrkb.com。routes を書くと workers_dev は既定で無効になるので、旧 URL を残すため明示する
+  "workers_dev": true,
+  "routes": [{ "pattern": "zailoop.kwrkb.com", "custom_domain": true }],
   "assets": {
     "directory": "./site",
     "html_handling": "none",
