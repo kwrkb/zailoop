@@ -81,7 +81,7 @@ func each(dir, prefix string, year int, fn func(rec int, col func(string) string
 	}
 }
 
-// yen は金額の欄を読む。空欄は 0（2026 年度形式は 0 を空欄で書く）。読めなければ ok が false。
+// yen は金額の欄を読む。空欄は 0（新形式は 0 を空欄で書く）。読めなければ ok が false。
 func yen(s string) (int64, bool) {
 	s = strings.ReplaceAll(s, ",", "")
 	if s == "" {

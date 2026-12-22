@@ -92,6 +92,9 @@ func each(dir, prefix string, year int, fn func(rec int, col func(string) string
 		fn(rec, func(name string) string {
 			i, ok := idx[name]
 			if !ok {
+				i, ok = idx[newNames[name]]
+			}
+			if !ok {
 				fmt.Fprintf(os.Stderr, "%s に列 %q がない\n", prefix, name)
 				os.Exit(1)
 			}
@@ -102,6 +105,9 @@ func each(dir, prefix string, year int, fn func(rec int, col func(string) string
 		})
 	}
 }
+
+// newNames は 2026 年 11 月からの配布形式で変わった列名（旧 → 新。data-survey §9・§13）。
+var newNames = map[string]string{"執行額（合計）": "執行額（一般会計・特別会計合計）"}
 
 type remark struct {
 	rec      int

@@ -8,8 +8,9 @@ import (
 	"strings"
 )
 
-// carriedOutColumn は 2025 年度シートまでの 2-1 にある列。2026 年度シートで無くなった。
-// この列がないファイルを 2026 年度形式として読む（budgetBuilder.merged）。
+// carriedOutColumn は旧形式の 2-1 にある列。2026 年度シートで無くなり、2024・2025 年度シートも
+// 2026 年 11 月に配布元が差し替えた版で無くなった（docs/data-survey.md §13）。
+// この列がないファイルを新形式として読む（budgetBuilder.merged）。
 const carriedOutColumn = "翌年度への繰越し(合計）"
 
 var totalColumns = []string{
@@ -31,14 +32,14 @@ var budgetColumns = func() []string {
 
 // budgetBuilder は 2-1 を予算年度ごとにまとめる。
 //
-// 2025 年度シートまでは、合計行（合計列だけが埋まる）と会計別行（会計別列だけが埋まる）が別の行で、
-// 金額の 0 は明示的に 0 と書かれる。2026 年度シートは次の点が違う（merged）。
+// 旧形式では、合計行（合計列だけが埋まる）と会計別行（会計別列だけが埋まる）が別の行で、
+// 金額の 0 は明示的に 0 と書かれる。新形式は次の点が違う（merged）。
 //   - 合計列が会計別行の各行に繰り返し載る。同じ値の繰り返しは 1 つの合計として扱う
 //   - 金額の 0 が空欄で書かれる。その予算年度の行がある場合に限り、金額の空欄を 0 と読む
 //     （すべて 0 の年度は、会計区分だけが埋まった行になる）
 //   - 翌年度への繰越しの列がない。翌予算年度の「前年度からの繰越し」を FY N の翌年度繰越とする
-//     （2025 年度シートでは両者が全組で一致した。docs/data-survey.md）
-//   - 執行率が百分率（79.6）で書かれる。2025 年度シートまでと同じ比率（0.796）に直す
+//     （旧形式の 2025 年度シートでは両者が全組で一致した。docs/data-survey.md）
+//   - 執行率が百分率（79.6）で書かれる。旧形式と同じ比率（0.796）に直す
 //   - 予算のない事業は予算年度も空欄の 1 行だけを持つ
 type budgetBuilder struct {
 	sheet       *Sheet
@@ -195,7 +196,7 @@ type itemBuilder struct{ sheet *Sheet }
 
 func (b *itemBuilder) row(r *csvRow) error {
 	if !r.hasAny(itemColumns) {
-		return nil // Projects without any budget year have an empty placeholder row (2026 年度シート).
+		return nil // Projects without any budget year have an empty placeholder row (新形式).
 	}
 	b.sheet.Items = append(b.sheet.Items, BudgetItem{
 		Year: r.year("予算年度"), Category: r.text("会計区分"), Account: r.text("会計"),
