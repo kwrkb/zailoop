@@ -86,7 +86,7 @@ type Execution struct {
 type Settlement struct {
 	FiscalYear int
 	CarriedOut rs.Yen
-	// CarriedOutDerived は翌年度繰越を翌予算年度の「前年度から繰越し」から導いたこと（2026 年度シート）。
+	// CarriedOutDerived は翌年度繰越を翌予算年度の「前年度から繰越し」から導いたこと（2-1 の新形式）。
 	CarriedOutDerived bool
 	Unused            rs.Yen // 現額 − 執行 − 翌年度繰越（State が OK のときだけ意味を持つ）
 	UnusedState       State
@@ -362,7 +362,7 @@ func buildSettlement(s *rs.Sheet, n int) Settlement {
 		return st
 	}
 	if !t.CarriedOut.Valid {
-		// 2026 年度シートは翌年度繰越を翌予算年度の行から導くため、その行がないと繰越が分からない。
+		// 2-1 の新形式は翌年度繰越を翌予算年度の行から導くため、その行がないと繰越が分からない。
 		st.UnusedState = StateNotComputable
 		return st
 	}

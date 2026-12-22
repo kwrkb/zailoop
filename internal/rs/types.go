@@ -49,15 +49,15 @@ type BudgetTotal struct {
 	Reserve       Yen   // 予備費等（合計）
 	Current       Yen   // 計（歳出予算現額合計）
 	Executed      Yen   // 執行額（合計）
-	ExecRate      Ratio // 執行率（比率。2026 年度シートの百分率は 100 で割る）
-	CarriedOut    Yen   // 翌年度への繰越し(合計）。2026 年度シートは列がなく、翌予算年度の前年度からの繰越しを入れる
-	// CarriedOutDerived は CarriedOut を翌予算年度の行から導いたこと（2026 年度シート）。
+	ExecRate      Ratio // 執行率（比率。新形式の百分率は 100 で割る）
+	CarriedOut    Yen   // 翌年度への繰越し(合計）。新形式は列がなく、翌予算年度の前年度からの繰越しを入れる
+	// CarriedOutDerived は CarriedOut を翌予算年度の行から導いたこと（新形式）。
 	// 翌予算年度の行がなければ CarriedOut は無効のまま。
 	CarriedOutDerived bool
 	NextRequest       Yen    // 翌年度要求額（合計）
 	ChangeReason      string // 主な増減理由
 	Notes             string // その他特記事項
-	// Blank は 2026 年度形式で、セルが空欄だったので 0 と読んだ項目。シートに 0 と書かれていたわけではない。
+	// Blank は 2-1 の新形式（budgetBuilder.merged）で、セルが空欄だったので 0 と読んだ項目。シートに 0 と書かれていたわけではない。
 	// 値の読み方（空欄を 0 と読む）は変えず、年度間の差異の注記で「空欄だった」と言うためだけに持つ。
 	Blank BudgetBlank
 }

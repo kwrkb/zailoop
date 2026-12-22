@@ -338,6 +338,15 @@ func TestRevisionBlank(t *testing.T) {
 	if got, want := row.Revised[0].String(), "FY2024 当初予算: 2024年度シート 14,087,561,000 円 → 2026年度シート 0 円"; got != want {
 		t.Errorf("String = %q, want %q", got, want)
 	}
+	// 間のシートも新形式で、同じ 0 を空欄で書いている場合（差し替え後の 2025 年度シート）も同じ
+	midBlank := &rs.Sheet{FiscalYear: 2025, Project: rs.Project{ID: "1"}, Budgets: []rs.BudgetYear{
+		{Year: 2024, HasTotal: true, Total: rs.BudgetTotal{Initial: y(0), Current: y(0), Executed: y(0), Blank: rs.BudgetBlank{Initial: true, Current: true, Executed: true}}},
+	}}
+	tl = Track([]*rs.Sheet{s24, midBlank, newSheet(rs.BudgetBlank{Initial: true, Current: true, Executed: true})}, Thresholds{})
+	row = tl.Years[0]
+	if len(row.Revised) != 2 || row.Revised[0].NewBlank || row.Revised[1].NewBlank || row.RevisedText() != "（改訂）" {
+		t.Errorf("間のシートも空欄の場合: revised = %v, text = %q", row.Revised, row.RevisedText())
+	}
 	// 間のシートがあっても、そのシートの額が最新と違えば（0 以外なら）空欄と言う
 	tl = Track([]*rs.Sheet{s24, s25, newSheet(rs.BudgetBlank{Initial: true, Current: true, Executed: true})}, Thresholds{})
 	row = tl.Years[0]

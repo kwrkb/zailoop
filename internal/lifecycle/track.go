@@ -42,7 +42,7 @@ type Revision struct {
 	Old      rs.Yen
 	NewSheet int // 値を取ったシートの事業年度
 	New      rs.Yen
-	// NewBlank は新しいシートのセルが空欄で、0 と読んだこと（2026 年度形式）。
+	// NewBlank は新しいシートのセルが空欄で、0 と読んだこと（2-1 の新形式）。
 	// 値は 0 のまま扱い、表示で「空欄」と言うためだけに使う。どちらの値が正しいかは言わない。
 	// 間のシートが同じ額（0）を空欄でなく書いていれば立てない。その 0 は府省が書いた値で、空欄はそれを引き継いだだけ。
 	NewBlank bool
@@ -227,7 +227,7 @@ func trackYears(ss []*rs.Sheet, tl *Timeline) []YearRow {
 		row := YearRow{FY: fy, ExecState: StateMissing, UnusedState: StateMissing}
 		// 最新シートから順に探す
 		var newest *rs.Sheet
-		var written [3]bool // 最新より古いシートが、最新と同じ額を空欄でなく書いていた項目（当初予算・歳出予算現額・執行額の順）
+		var agreed [3]bool // 最新より古いシートが、最新と同じ額だった項目（当初予算・歳出予算現額・執行額の順。空欄を 0 と読んだものも含む）
 		for i := len(ss) - 1; i >= 0; i-- {
 			if b := ss[i].Budget(fy); b != nil && b.HasTotal {
 				if newest == nil {
@@ -246,25 +246,23 @@ func trackYears(ss []*rs.Sheet, tl *Timeline) []YearRow {
 					// 古いシートとの差異
 					nb := newest.Budget(fy).Total
 					for k, d := range []struct {
-						name           string
-						o, n           rs.Yen
-						unless         bool
-						oBlank, nBlank bool // 古いシート・最新シートのセルが空欄だった
+						name   string
+						o, n   rs.Yen
+						unless bool
+						nBlank bool // 最新シートのセルが空欄だった
 					}{
-						{"当初予算", b.Total.Initial, nb.Initial, false, b.Total.Blank.Initial, nb.Blank.Initial},
-						{"歳出予算現額", b.Total.Current, nb.Current, false, b.Total.Blank.Current, nb.Blank.Current},
-						{"執行額", b.Total.Executed, nb.Executed, fy > ss[i].FiscalYear-1, b.Total.Blank.Executed, nb.Blank.Executed}, // 古いシートで未確定なら比較しない
+						{"当初予算", b.Total.Initial, nb.Initial, false, nb.Blank.Initial},
+						{"歳出予算現額", b.Total.Current, nb.Current, false, nb.Blank.Current},
+						{"執行額", b.Total.Executed, nb.Executed, fy > ss[i].FiscalYear-1, nb.Blank.Executed}, // 古いシートで未確定なら比較しない
 					} {
 						if d.unless || !d.o.Valid || !d.n.Valid {
 							continue
 						}
 						if d.o.Value == d.n.Value {
-							if !d.oBlank {
-								written[k] = true // このシートは最新と同じ額を、空欄でなく書いている
-							}
+							agreed[k] = true // 額が変わったのは最新のシートではない
 							continue
 						}
-						r := Revision{FY: fy, Item: d.name, OldSheet: ss[i].FiscalYear, Old: d.o, NewSheet: newest.FiscalYear, New: d.n, NewBlank: d.nBlank && !written[k]}
+						r := Revision{FY: fy, Item: d.name, OldSheet: ss[i].FiscalYear, Old: d.o, NewSheet: newest.FiscalYear, New: d.n, NewBlank: d.nBlank && !agreed[k]}
 						row.Revised = append(row.Revised, r)
 						tl.Notes = append(tl.Notes, r.String())
 					}
