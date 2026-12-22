@@ -84,7 +84,7 @@ test("tool results carry attribution, disclaimer and the detail URL", async () =
   const text = JSON.parse(s.result.content[0].text);
   assert.deepEqual(text, v);
   const p = await call("get_project", { id: "884" });
-  assert.equal(p.result.structuredContent.url, "https://zailoop.kwrkb.workers.dev/p/884.html");
+  assert.equal(p.result.structuredContent.url, "https://zailoop.kwrkb.com/p/884.html");
   assert.ok(p.result.structuredContent.sources[0].tables.includes("1-2"));
   assert.equal(p.result.structuredContent.readingNotes, undefined);
   const l = await call("get_lifecycle", { id: "884" });

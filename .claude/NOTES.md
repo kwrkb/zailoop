@@ -20,7 +20,7 @@
 - `site/terms.html` 用語の説明（`internal/site/terms.go`）
 - `site/` は出力先を消さずに上書きする（`_redirects` を残すため）。公開手順は README と `wrangler.jsonc` のコメント
 - 一覧 JSON のキーは `internal/site/index.go` の `Row`、デコードは `web/src/data.ts`
-- `build --json-out mcp/public` で `mcp/public/data/v1/`（meta / index / search / p/<ID>.json）も書く（`--out` の中は不可）。外部向けの型と詰め替えは `internal/site/export.go`、仕様は `docs/json-v1.md`。公開サイトの URL は `render.SiteURL`。既定では書かない（3 年結合で約 6,700 ファイル・約 100MB）
+- `build --json-out mcp/public` で `mcp/public/data/v1/`（meta / index / search / p/<ID>.json）も書く（`--out` の中は不可）。外部向けの型と詰め替えは `internal/site/export.go`、仕様は `docs/json-v1.md`。公開サイトの URL は `render.SiteURL`（HTML の `canonical` もテンプレート関数 `canonical` でここから作る）。既定では書かない（3 年結合で約 6,700 ファイル・約 100MB）
 - 当初予算が 0 で補正予算がある事業は、JSON の `sp`（補正、0 以外のときだけ）を一覧の当初セルに「補正 ○円」と添え、詳細の要点にも 1 文足す
 - 分割関係（1-5 の分割先・分割元）は 2 段階で書く。`site.go` が事業ごとに `jsonExporter.collectSplits` で逆引きも含めて集め、全事業の `p/<ID>.json` を書いた後に `writeSplitRelations` が該当する事業の JSON だけを読み直して `splitRelations` と `loops[].splitNote` を足す（後から読んだシートが先の事業を指すため）。HTML・CLI には出さない
 

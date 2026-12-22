@@ -54,6 +54,7 @@ var funcs = template.FuncMap{
 	"termID":            termID,
 	"disclaimer":        func() string { return render.Disclaimer },
 	"repo":              func() string { return render.Repo },
+	"canonical":         func(path string) string { return render.SiteURL + path }, // 正の URL。ページ間のリンクは相対のまま
 	"sourceSummary":     render.SourceSummary,
 	"contradictionNote": render.ContradictionNote,
 	"reflectedSign":     render.ReflectedSign,

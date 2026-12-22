@@ -42,7 +42,7 @@ test("search finds by name and by purpose, name matches first", async () => {
   const hit = r.results.find((h) => h.id === "884");
   assert.ok(hit, "884 法教育の推進 should be found");
   assert.ok(hit.matchedIn.includes("name"));
-  assert.equal(hit.url, "https://zailoop.kwrkb.workers.dev/p/884.html");
+  assert.equal(hit.url, "https://zailoop.kwrkb.com/p/884.html");
   // 一覧と同じ値（index.json）を返す。計算し直さない
   const index = JSON.parse(await readFile(join(FIXTURE, "index.json"), "utf8"));
   const row = index.rows.find((x: any) => x.id === "884");
@@ -112,7 +112,7 @@ test("get_project returns the latest stages, sources and provenance", async () =
   const p = await getProject(cache(), "884");
   assertProvenance(p);
   assert.equal(p.id, "884");
-  assert.equal(p.url, "https://zailoop.kwrkb.workers.dev/p/884.html");
+  assert.equal(p.url, "https://zailoop.kwrkb.com/p/884.html");
   assert.match(p.sourceSummary, /2024年度・2025年度・2026年度の配布 CSV/);
   assert.equal(p.sources.length, 3);
   assert.ok("tables" in p.sources[0] && p.sources[0].tables.includes("1-2"));
