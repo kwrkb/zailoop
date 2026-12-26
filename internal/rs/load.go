@@ -16,7 +16,7 @@ type Dir struct {
 	Year int
 }
 
-// LoadSheet は8種類の CSV を逐次走査して、指定した事業のシートを返す。
+// LoadSheet は 9 種類の CSV を逐次走査して、指定した事業のシートを返す。
 // ID が存在しない場合は errors.Is(err, ErrNotFound) が true になる。
 func (d Dir) LoadSheet(id string) (*Sheet, error) {
 	sheet := new(Sheet)
@@ -71,6 +71,9 @@ func tables() []table {
 		}},
 		{"5-1", payeeColumns, func(_ string, s *Sheet) builder {
 			return &payeeBuilder{sheet: s, blockIndex: -1, payeeIndex: -1}
+		}},
+		{"5-2", flowColumns, func(_ string, s *Sheet) builder {
+			return &flowBuilder{sheet: s}
 		}},
 		{"5-4", obligationColumns, func(_ string, s *Sheet) builder {
 			return &obligationBuilder{sheet: s}

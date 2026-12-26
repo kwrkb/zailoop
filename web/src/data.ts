@@ -17,6 +17,7 @@ export interface Thresholds {
   OutcomeShortfall: number;
   OutcomeOvershoot: number;
   RevisionRatio: number;
+  SpendingGapRatio: number;
 }
 
 export interface Term {

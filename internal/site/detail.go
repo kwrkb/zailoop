@@ -26,6 +26,8 @@ var funcs = template.FuncMap{
 	"ratio":     render.Ratio,
 	"term":      render.TermLabel,
 	"carryNote": render.CarriedOutNote,
+	"payeeFrom": render.PayeeFrom,
+	"spendNote": render.SpendingNote,
 	"metric": func(o lifecycle.OutcomeLine) string {
 		return render.MetricLabel(o)
 	},

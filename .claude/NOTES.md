@@ -46,7 +46,7 @@
 
 ## 全事業の読み取り（rs.Each）
 
-8 ファイル（1-2, 1-5, 2-1, 2-2, 3-1, 4-1, 5-1, 5-4）を `groupReader` で同時に開き、各ファイルの「同一 ID の連続行」を ID 昇順にマージして 1 事業ずつ `Sheet` を組み立てる。ID が昇順でなければ `ErrUnordered`。`LoadSheet` も同じ `builder`/`table` を使う。
+9 ファイル（1-2, 1-5, 2-1, 2-2, 3-1, 4-1, 5-1, 5-2, 5-4）を `groupReader` で同時に開き、各ファイルの「同一 ID の連続行」を ID 昇順にマージして 1 事業ずつ `Sheet` を組み立てる。ID が昇順でなければ `ErrUnordered`。`LoadSheet` も同じ `builder`/`table` を使う。
 
 ## データ出典（rs.Source）
 
@@ -62,6 +62,12 @@
 - `site.BuildMulti` は先に `rs.Multi.IDs()`（1-2 だけ読む）でページのある ID を集め、関連事業はその ID だけリンクにする
 - 詳細ページ: `AllZero` なら要点の下に「金額がすべて 0 の事業」（全年度の特記事項・増減理由を重複除去、基本情報の備考、5-4 の契約があればその旨）、各段階の後に「国庫債務負担行為等による契約」「関連事業」、② 成立に FY N の「その他特記事項」
 - `rs.Project.Remarks`（1-2 備考）・`URL`（事業概要URL）は「事業の目的」などと同じ欄に出す（`AllZero` の事業は備考を上の注記に出す）。`rs.Sheet.Obligations`（5-4）→ `lifecycle.Lifecycle.Obligations`。金額の集計・判定には使わない
+
+## 執行額と支出先の照合（5-1・5-2）
+
+- `rs.Sheet.Flows`・`IndirectCosts`（`internal/rs/flow.go`）→ `lifecycle.Lifecycle.Spending`（`internal/lifecycle/spending.go`）。支出の計は、担当組織からの流れがあり支出元のブロックがないブロックの計＋間接経費
+- 1% 以内で合わなければ、次の段への置き換え（`ReadingNextTier`）、支出元がはっきりしないブロックの加算（`ReadingUnplaced`）の順に試す。どれでも合わず閾値を超えると `SignalSpendingGap`
+- 文言は `render.SpendingNote`・`render.PayeeFrom`（CLI と HTML で共通）、JSON は `latest.spending` と `latest.payees[].fromMinistry`・`from`
 
 ## データの置き場
 
@@ -91,6 +97,7 @@
 - `remarks-match.go` 備考の過年度執行額と 5-1 の照合（確認記録の `sheet_ref` 候補）
 - `id-candidates.go` ID が変わった継続事業の前身の候補（`旧事業番号`・1-5・名称）。サイトには出さない
 - `loop-items.go` 反映要確認のループを 2-2 の目ごとに分ける（当初・要求・翌年度の当初とレコード番号、2-1 との照合、反映額と同額の減）。確認記録の `sheet_ref` 候補
+- `spending-gap.go` 執行額と支出先の差がある事業の、ブロックごとの額・資金の流れ・手がかりを並べる。除外前の照合なので、件数は兆候より多い。定義は `internal/lifecycle/spending.go` と別に書いてあり、突き合わせに使える
 - `revision-items.go` 兆候「シート間の改訂」の改訂ごとに、新旧シートの 2-1 会計別（空欄と 0 を分けて原文のまま）・2-2 の予算種別と目の差・1-2 備考をレコード番号つきで並べる。確認記録の `sheet_ref` 候補
 
 ## 参照

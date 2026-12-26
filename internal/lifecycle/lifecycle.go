@@ -149,6 +149,10 @@ type PayeeSummary struct {
 	Role       string
 	PayeeCount string
 	Total      rs.Yen
+	// FromMinistry・From は 5-2 に書かれたこのブロックへの支出元（担当組織、支出元のブロック）。
+	// どちらもなければ、5-2 にこのブロックへの流れの記載がない。
+	FromMinistry bool
+	From         []string
 }
 
 // Lifecycle は 1 事業の 6 段階。
@@ -167,6 +171,7 @@ type Lifecycle struct {
 
 	Payees      []PayeeSummary // 金額上位。BlockCount と合わせて「ほか n ブロック」を出す
 	BlockCount  int
+	Spending    Spending   // 執行額と支出先の記載の照合
 	BudgetYears []int      // シートにある予算年度（昇順）
 	Years       []YearLine // 予算年度ごとの当初・現額・執行（昇順）
 	Notes       []string   // 整合チェックの警告（rs の Issues を含む）
@@ -231,6 +236,7 @@ func Build(s *rs.Sheet, opt Options) *Lifecycle {
 	lc.Evaluation = buildEvaluation(s, n)
 	lc.Reflection = buildReflection(s, n)
 	lc.Payees, lc.BlockCount = buildPayees(s, top)
+	lc.Spending = buildSpending(s, n)
 	lc.Related = s.Related
 	lc.Obligations = s.Obligations
 	lc.AllZero = allZero(s.Budgets)
@@ -433,8 +439,10 @@ func buildReflection(s *rs.Sheet, n int) Reflection {
 
 func buildPayees(s *rs.Sheet, top int) ([]PayeeSummary, int) {
 	var all []PayeeSummary
+	sources := blockSources(s.Flows)
 	for _, b := range s.Blocks {
-		all = append(all, PayeeSummary{Number: b.Number, Name: b.Name, Role: b.Role, PayeeCount: b.PayeeCount, Total: b.Total})
+		all = append(all, PayeeSummary{Number: b.Number, Name: b.Name, Role: b.Role, PayeeCount: b.PayeeCount, Total: b.Total,
+			FromMinistry: sources[b.Number].ministry, From: sources[b.Number].from})
 	}
 	sort.SliceStable(all, func(i, j int) bool {
 		vi, vj := int64(-1), int64(-1)

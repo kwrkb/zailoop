@@ -195,7 +195,7 @@ type Payee struct {
 }
 
 // PayeeBlock は 5-1 の支出ブロック。ブロック行（「ブロックの合計支出額」が入る行）が見出し。
-// ブロック間の資金移動（5-2）があるため、ブロック合計を足して事業総額にしてはならない。
+// ブロック間の資金移動（5-2 の Flow）があるため、ブロック合計を足して事業総額にしてはならない。
 type PayeeBlock struct {
 	Number     string // 支出先ブロック番号（A, B, …）
 	Name       string // 支出先ブロック名
@@ -203,6 +203,21 @@ type PayeeBlock struct {
 	Role       string // 事業を行う上での役割
 	Total      Yen    // ブロックの合計支出額
 	Payees     []Payee
+}
+
+// Flow は 5-2「支出ブロックのつながり」の資金の流れ 1 つ。金額はなく、ブロックの額は 5-1 にある。
+type Flow struct {
+	From         string // 支出元の支出先ブロック（担当組織からの支出だけの行は空）
+	FromMinistry bool   // 担当組織からの支出。From と両方に当てはまる行もある
+	To           string // 支出先の支出先ブロック
+	Note         string // 資金の流れの補足情報
+}
+
+// IndirectCost は 5-2 の「国自らが支出する間接経費」1 件（事務費・旅費など）。
+type IndirectCost struct {
+	Name   string // 国自らが支出する間接経費
+	Item   string // 国自らが支出する間接経費の項目
+	Amount Yen
 }
 
 // Obligation は 5-4「国庫債務負担行為等による契約」の 1 件。5-1 の支出とは別の表で、
@@ -240,16 +255,18 @@ type Source struct {
 
 // Sheet は 1 年度分の CSV 群から組み立てた 1 事業のレビューシート。
 type Sheet struct {
-	FiscalYear  int // 事業年度（CSV の「事業年度」列）
-	Project     Project
-	Related     []Related    // 1-5、CSV の出現順
-	Budgets     []BudgetYear // 予算年度の昇順
-	Items       []BudgetItem // 2-2、CSV の出現順
-	Indicators  []Indicator  // 3-1、CSV の出現順
-	Evaluation  Evaluation
-	Blocks      []PayeeBlock // 5-1、CSV の出現順
-	Obligations []Obligation // 5-4、CSV の出現順
-	Source      Source       // 元になった CSV 群
+	FiscalYear    int // 事業年度（CSV の「事業年度」列）
+	Project       Project
+	Related       []Related    // 1-5、CSV の出現順
+	Budgets       []BudgetYear // 予算年度の昇順
+	Items         []BudgetItem // 2-2、CSV の出現順
+	Indicators    []Indicator  // 3-1、CSV の出現順
+	Evaluation    Evaluation
+	Blocks        []PayeeBlock   // 5-1、CSV の出現順
+	Flows         []Flow         // 5-2 の資金の流れ、CSV の出現順
+	IndirectCosts []IndirectCost // 5-2 の間接経費、CSV の出現順
+	Obligations   []Obligation   // 5-4、CSV の出現順
+	Source        Source         // 元になった CSV 群
 }
 
 // Budget は指定した予算年度の BudgetYear を返す。無ければ nil。

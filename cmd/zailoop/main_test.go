@@ -133,7 +133,7 @@ func TestCheckHeaders(t *testing.T) {
 	if err := checkHeaders(&out, dir, 2026); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"ヘッダの比較（2025 → 2026）: 15 表中 4 表に差", "削除 当初予算（合計）", "8 表すべてそろっている"} {
+	for _, want := range []string{"ヘッダの比較（2025 → 2026）: 15 表中 4 表に差", "削除 当初予算（合計）", "9 表すべてそろっている"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output lacks %q:\n%s", want, out.String())
 		}

@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-var csvNumbers = []string{"1-2", "1-5", "2-1", "2-2", "3-1", "4-1", "5-1", "5-4"}
+var csvNumbers = []string{"1-2", "1-5", "2-1", "2-2", "3-1", "4-1", "5-1", "5-2", "5-4"}
 
 func fixtureDir() Dir { return Dir{Path: "../../testdata/2024", Year: 2024} }
 

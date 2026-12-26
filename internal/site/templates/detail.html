@@ -208,8 +208,9 @@
 {{if .LC.BlockCount}}
 <section class="stage"><h2>支出先ブロック <small>FY{{$n}} 実績、金額上位 {{len .LC.Payees}} / {{.LC.BlockCount}} ブロック（ブロック間の資金移動があるため合計は事業総額ではない）</small></h2>
   <table class="blocks"><tbody>
-  {{range .LC.Payees}}<tr><th>{{.Number}}</th><td>{{.Name}}{{with .Role}}<br><span class="sub">{{.}}</span>{{end}}</td><td class="num">{{yen .Total}}</td></tr>{{end}}
+  {{range .LC.Payees}}<tr><th>{{.Number}}</th><td>{{.Name}}{{with .Role}}<br><span class="sub">{{.}}</span>{{end}}<br><span class="sub">{{payeeFrom .}}</span></td><td class="num">{{yen .Total}}</td></tr>{{end}}
   </tbody></table>
+  {{with spendNote .LC.Spending}}<p class="sub">執行額との照合（このサイトの計算）: {{.}}</p>{{end}}
 </section>
 {{end}}
 
