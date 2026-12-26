@@ -28,6 +28,8 @@ type Spending struct {
 	Indirect   rs.Yen // 国自らが支出する間接経費の計（記載がなければ無効）
 	Total      rs.Yen // Direct ＋ Indirect
 	Executed   rs.Yen // 照合した執行額
+	// Unplaced は、直接支出と言い切れず Total に入れていないブロック（流れの記載がない、直接と経由の両方）の計。なければ無効。
+	Unplaced rs.Yen
 	// State が OK のときだけ照合した。執行額か直接支出のブロックがなければ Missing、
 	// 執行額が 0 以下か、足すブロックに合計支出額の未記載があれば NotComputable。
 	State State
@@ -121,6 +123,20 @@ func buildSpending(s *rs.Sheet, n int) Spending {
 	sp.Total = rs.Yen{Value: sp.Direct.Value + sp.Indirect.Value, Valid: true}
 	sp.State = StateOK
 
+	var orphan, both int64
+	for _, no := range order {
+		src := sources[no]
+		switch {
+		case !src.ministry && len(src.from) == 0:
+			orphan += totals[no].Value
+		case src.ministry && len(src.from) > 0:
+			both += totals[no].Value
+		}
+	}
+	if orphan+both != 0 {
+		sp.Unplaced = rs.Yen{Value: orphan + both, Valid: true}
+	}
+
 	if sp.matches(sp.Total.Value) {
 		sp.Matched = true
 		return sp
@@ -128,16 +144,6 @@ func buildSpending(s *rs.Sheet, n int) Spending {
 	if next, ok := nextTierTotal(sp.Total.Value, order, totals, sources); ok && sp.matches(next) {
 		sp.Matched, sp.Reading = true, ReadingNextTier
 		return sp
-	}
-	var orphan, both int64
-	for _, no := range order {
-		src, ok := sources[no]
-		switch {
-		case !ok || !src.ministry && len(src.from) == 0:
-			orphan += totals[no].Value
-		case src.ministry && len(src.from) > 0:
-			both += totals[no].Value
-		}
 	}
 	for _, add := range []int64{orphan, both, orphan + both} {
 		if add != 0 && sp.matches(sp.Total.Value+add) {

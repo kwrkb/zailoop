@@ -69,3 +69,37 @@ func TestSpending(t *testing.T) {
 		t.Error("threshold 0.2 should not flag a 10.1% gap")
 	}
 }
+
+// Issue #53 の回帰値（2026 年度シートの抜粋を独自に再集計したもの）。
+func TestSpendingFixtures(t *testing.T) {
+	for _, c := range []struct {
+		id              string
+		state           State
+		direct, ind     int64
+		executed, delta int64
+	}{
+		{"11", StateOK, 246_336_727, 0, 246_336_727, 0},           // A から D への支払いを重ねて足さない
+		{"1319", StateOK, 205_700, 2_659_400, 2_865_000, 100},     // 間接経費 2 項目
+		{"18556", StateOK, 1_050_664_000, 0, 1_050_664_595, -595}, // 端数の差を残す
+		{"3522", StateOK, 315_356_459_000, 0, 315_356_459_000, 0}, // 会計別の行に繰り返される執行額は 1 回だけ
+		{"1937", StateNotComputable, 0, 0, 0, 0},                  // 執行額が空欄（新形式は 0 と読む）
+	} {
+		s, err := (rs.Dir{Path: "../../testdata/2026", Year: 2026}).LoadSheet(c.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sp := Build(s, Options{}).Spending
+		if sp.State != c.state || sp.Direct.Value != c.direct || sp.Indirect.Value != c.ind || sp.Executed.Value != c.executed || sp.Diff() != c.delta {
+			t.Errorf("%s: %+v (diff %d)", c.id, sp, sp.Diff())
+		}
+	}
+}
+
+func TestSpendingUnplaced(t *testing.T) {
+	yen := func(v int64) rs.Yen { return rs.Yen{Value: v, Valid: true} }
+	s := spendingSheet(yen(1000), []rs.PayeeBlock{{Number: "A", Total: yen(300)}, {Number: "B", Total: yen(200)}, {Number: "C", Total: yen(50)}},
+		[]rs.Flow{{To: "A", FromMinistry: true}, {To: "C", From: "A"}})
+	if sp := Build(s, Options{}).Spending; sp.Matched || sp.Total.Value != 300 || sp.Unplaced != yen(200) {
+		t.Errorf("spending = %+v", sp)
+	}
+}

@@ -13,6 +13,8 @@ func TestSpendingNote(t *testing.T) {
 	gap := lifecycle.Spending{FiscalYear: 2025, State: lifecycle.StateOK, Direct: y(1500), Total: y(1500), Executed: y(1000)}
 	next := gap
 	next.Matched, next.Reading = true, lifecycle.ReadingNextTier
+	partial := gap
+	partial.Unplaced = y(200)
 	unplaced := gap
 	unplaced.Matched, unplaced.Reading = true, lifecycle.ReadingUnplaced
 	for _, c := range []struct {
@@ -22,6 +24,7 @@ func TestSpendingNote(t *testing.T) {
 		{lifecycle.Spending{State: lifecycle.StateNotComputable}, ""},
 		{base, "担当組織から直接支出したブロックの計 700 円 ＋ 国自らが支出する間接経費 300 円 ＝ 1,000 円。FY2025 執行額 1,000 円 と合う（差 1% 以内）。"},
 		{gap, "担当組織から直接支出したブロックの計 1,500 円。FY2025 執行額 1,000 円 との差は 500 円（執行額の 50.0%）。支出先の一部だけを載せるなどの書き方の違いや、桁の書き間違いでも起こる。"},
+		{partial, "担当組織から直接支出したブロックの計 1,500 円。FY2025 執行額 1,000 円 との差は 500 円（執行額の 50.0%）。支出元の記載がない、または担当組織と別のブロックの両方から支出を受けたブロックの計 200 円 は足していない。支出先の一部だけを載せるなどの書き方の違いや、桁の書き間違いでも起こる。"},
 		{next, "担当組織から直接支出したブロックの計 1,500 円。FY2025 執行額 1,000 円 との差は 500 円（執行額の 50.0%）。直接支出のブロックを、そこから支出を受けた次のブロックに置き換えると執行額と合う（ほかの府省庁への移替えなど）。"},
 		{unplaced, "担当組織から直接支出したブロックの計 1,500 円。FY2025 執行額 1,000 円 との差は 500 円（執行額の 50.0%）。支出元の記載がないブロックや、担当組織と別のブロックの両方から支出を受けたブロックも足すと執行額と合う。"},
 	} {

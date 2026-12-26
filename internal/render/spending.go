@@ -36,6 +36,9 @@ func SpendingNote(sp lifecycle.Spending) string {
 	s += fmt.Sprintf(" との差は %s（執行額の %.1f%%）。", YenValue(sp.Diff()), sp.Ratio()*100)
 	switch {
 	case !sp.Matched:
+		if sp.Unplaced.Valid {
+			s += fmt.Sprintf("支出元の記載がない、または担当組織と別のブロックの両方から支出を受けたブロックの計 %s は足していない。", Yen(sp.Unplaced))
+		}
 		s += "支出先の一部だけを載せるなどの書き方の違いや、桁の書き間違いでも起こる。"
 	case sp.Reading == lifecycle.ReadingNextTier:
 		s += "直接支出のブロックを、そこから支出を受けた次のブロックに置き換えると執行額と合う（ほかの府省庁への移替えなど）。"

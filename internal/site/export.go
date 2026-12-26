@@ -258,6 +258,7 @@ type jsonSpending struct {
 	Indirect  *int64   `json:"indirect"`
 	Total     *int64   `json:"total"`
 	Executed  *int64   `json:"executed"`
+	Unplaced  *int64   `json:"unplaced"`
 	Diff      *int64   `json:"diff"`
 	DiffRatio *float64 `json:"diffRatio"`
 	MatchedBy string   `json:"matchedBy"` // "direct" / "next_tier" / "unplaced"。合わない・照合しないなら空
@@ -845,6 +846,7 @@ func spendingJSON(c *yenConv, sp lifecycle.Spending) jsonSpending {
 		return j
 	}
 	j.Direct, j.Indirect, j.Total, j.Executed = c.yen(sp.Direct), c.yen(sp.Indirect), c.yen(sp.Total), c.yen(sp.Executed)
+	j.Unplaced = c.yen(sp.Unplaced)
 	j.Diff, j.DiffRatio = c.int(sp.Diff()), ratioPtr(rs.Ratio{Value: sp.Ratio(), Valid: true})
 	if sp.Matched {
 		j.MatchedBy = map[lifecycle.SpendingReading]string{
