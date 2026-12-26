@@ -215,3 +215,14 @@ func TestTextReflectedRawAndNote(t *testing.T) {
 		t.Errorf("CLI should show the raw value, not the normalized one:\n%s", out)
 	}
 }
+
+func TestSheetSearchURL(t *testing.T) {
+	if got, want := SheetSearchURL(2025, "719"), "https://rssystem.go.jp/project?fiscalYear=2025&projectNumbers=000719"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	for _, id := range []string{"", "x", "-1", "1&a=b"} {
+		if got := SheetSearchURL(2025, id); got != "" {
+			t.Errorf("SheetSearchURL(%q) = %q, want empty", id, got)
+		}
+	}
+}

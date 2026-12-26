@@ -22,6 +22,7 @@
     {{with .LC.Project.Methods}}<span>実施方法: {{join . "、"}}</span>{{end}}
   </p>
   <p class="axis">{{.LC.SheetYear}}年度シート ／ 軸: FY{{.LC.ActualYear}} 執行実績（確定している最新の予算年度）</p>
+  {{if sheetURL .LC.SheetYear .LC.Project.ID}}<p class="axis">原本を見える化サイトで探す（外部サイト）: {{range $i, $y := .TL.SheetYears}}{{if $i}}、{{end}}<a href="{{sheetURL $y $.LC.Project.ID}}" rel="noopener">{{$y}}年度シート</a>{{end}}</p>{{end}}
 </header>
 
 {{if .Digest}}
