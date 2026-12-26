@@ -11,6 +11,7 @@ func TestLoadFlows(t *testing.T) {
 		{"担当組織からの支出": "TRUE", "支出先の支出先ブロック": " A ", "資金の流れの補足情報": "移替え"},
 		{"担当組織からの支出": "FALSE", "支出元の支出先ブロック": "A", "支出先の支出先ブロック": "B"},
 		{"国自らが支出する間接経費": "事務費", "国自らが支出する間接経費の項目": "旅費", "国自らが支出する間接経費の金額": " 1,000 "},
+		{"国自らが支出する間接経費": "事務費", "国自らが支出する間接経費の項目": "金額の未記載"},
 		{}, // 記載のない事業の空欄 1 行
 	}})
 	sheet, err := dir.LoadSheet("test")
@@ -20,7 +21,7 @@ func TestLoadFlows(t *testing.T) {
 	if want := []Flow{{FromMinistry: true, To: "A", Note: "移替え"}, {From: "A", To: "B"}}; !reflect.DeepEqual(sheet.Flows, want) {
 		t.Errorf("flows = %+v, want %+v", sheet.Flows, want)
 	}
-	if want := []IndirectCost{{Name: "事務費", Item: "旅費", Amount: Yen{1000, true}}}; !reflect.DeepEqual(sheet.IndirectCosts, want) {
+	if want := []IndirectCost{{Name: "事務費", Item: "旅費", Amount: Yen{1000, true}}, {Name: "事務費", Item: "金額の未記載"}}; !reflect.DeepEqual(sheet.IndirectCosts, want) {
 		t.Errorf("indirect = %+v, want %+v", sheet.IndirectCosts, want)
 	}
 }

@@ -32,7 +32,7 @@ type Spending struct {
 	// Unplaced は、直接支出と言い切れず Total に入れていないブロック（流れの記載がない、直接と経由の両方）の計。なければ無効。
 	Unplaced rs.Yen
 	// State が OK のときだけ照合した。執行額か直接支出のブロックがなければ Missing、
-	// 執行額が 0 以下か、足すブロックに合計支出額の未記載があれば NotComputable。
+	// 執行額が 0 以下か、足すブロックの合計支出額か間接経費の金額に未記載があれば NotComputable（0 円とみなさない）。
 	State State
 	// Reading は執行額と合った読み方。State が OK で、どの読み方でも合わなければ ReadingDirect のまま Matched が false。
 	Reading SpendingReading
@@ -109,18 +109,17 @@ func buildSpending(s *rs.Sheet, n int) Spending {
 	if !found {
 		return sp
 	}
+	for _, c := range s.IndirectCosts {
+		missing = missing || !c.Amount.Valid // 名称か項目だけがあって金額がない行
+		sp.Indirect.Valid = true
+		sp.Indirect.Value += c.Amount.Value
+	}
 	if missing || sp.Executed.Value <= 0 {
-		sp.Direct = rs.Yen{}
+		sp.Direct, sp.Indirect = rs.Yen{}, rs.Yen{}
 		sp.State = StateNotComputable
 		return sp
 	}
 	sp.Direct.Valid = true
-	for _, c := range s.IndirectCosts {
-		if c.Amount.Valid {
-			sp.Indirect.Valid = true
-			sp.Indirect.Value += c.Amount.Value
-		}
-	}
 	sp.Total = rs.Yen{Value: sp.Direct.Value + sp.Indirect.Value, Valid: true}
 	sp.State = StateOK
 

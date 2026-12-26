@@ -98,6 +98,32 @@ func TestSpendingFixtures(t *testing.T) {
 	}
 }
 
+// 名称や項目だけがあって金額がない間接経費は、0 円とみなさず照合しない。明示の 0 円は照合する。
+func TestSpendingIndirectMissing(t *testing.T) {
+	yen := func(v int64) rs.Yen { return rs.Yen{Value: v, Valid: true} }
+	for _, c := range []struct {
+		name     string
+		amount   rs.Yen
+		state    State
+		indirect rs.Yen
+		signal   bool
+	}{
+		{"未記載", rs.Yen{}, StateNotComputable, rs.Yen{}, false},
+		{"明示の 0 円", yen(0), StateOK, yen(200), true},
+	} {
+		// 直接支出 500 ＋ 記載のある間接経費 200 は執行額 1000 に足りないので、未記載を 0 円とみなすと兆候が付く
+		s := spendingSheet(yen(1000), []rs.PayeeBlock{{Number: "A", Total: yen(500)}}, []rs.Flow{{To: "A", FromMinistry: true}}, 200)
+		s.IndirectCosts = append(s.IndirectCosts, rs.IndirectCost{Name: "事務費", Item: "旅費", Amount: c.amount})
+		lc := Build(s, Options{})
+		if sp := lc.Spending; sp.State != c.state || sp.Indirect != c.indirect || sp.Total.Valid != (c.state == StateOK) {
+			t.Errorf("%s: %+v", c.name, sp)
+		}
+		if got := Detect(lc, Thresholds{}).Has(SignalSpendingGap); got != c.signal {
+			t.Errorf("%s: signal = %v, want %v", c.name, got, c.signal)
+		}
+	}
+}
+
 func TestSpendingUnplaced(t *testing.T) {
 	yen := func(v int64) rs.Yen { return rs.Yen{Value: v, Valid: true} }
 	s := spendingSheet(yen(1000), []rs.PayeeBlock{{Number: "A", Total: yen(300)}, {Number: "B", Total: yen(200)}, {Number: "C", Total: yen(50)}},

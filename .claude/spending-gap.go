@@ -16,7 +16,7 @@
 //
 // 決まり:
 //   - 直接支出のブロックは、5-2 で「担当組織からの支出」が TRUE の流れがあり、支出元のブロックがある流れがないもの
-//   - 執行額が空欄か 0 以下の事業、直接支出のブロックがない事業、直接支出のブロックに合計支出額が未記載のものがある事業は照合しない（0 とみなさない）
+//   - 執行額が空欄か 0 以下の事業、直接支出のブロックがない事業、直接支出のブロックに合計支出額が未記載のものがある事業、金額が未記載の間接経費がある事業は照合しない（0 とみなさない）
 //   - 「次の段」は、そのブロックだけを支出元とするブロック。未記載の額が混じるブロックは置き換えない
 //   - 「手がかり」は額が 1% 以内で合う相手を機械的に挙げるだけで、原因を言うものではない
 //   - レコード番号（rNNNN）は CSV の論理レコード番号で、ヘッダを 1 とする
@@ -135,6 +135,7 @@ type project struct {
 	flows                      []flow
 	indirect                   int64
 	indirectRecs               []string
+	indirectBlank              bool // 名称か項目だけがあって金額が未記載の間接経費がある
 }
 
 const total = "（一般会計・特別会計合計）"
@@ -206,6 +207,8 @@ func load(dir string, year int) (map[string]*project, []string) {
 		if v, ok := yen(col("国自らが支出する間接経費の金額")); ok {
 			p.indirect += v
 			p.indirectRecs = append(p.indirectRecs, fmt.Sprintf("r%d", rec))
+		} else if col("国自らが支出する間接経費") != "" || col("国自らが支出する間接経費の項目") != "" {
+			p.indirectBlank = true
 		}
 	})
 	return ps, ids
@@ -310,6 +313,9 @@ func check(p *project, fy int) *gap {
 		if p.place(f.to) == "直接" && !seen[f.to] {
 			g.state = "5-1 にないブロックあり"
 		}
+	}
+	if g.state == "" && p.indirectBlank {
+		g.state = "金額が未記載の間接経費あり"
 	}
 	if g.state == "" && direct == 0 {
 		g.state = "直接支出のブロックなし"
