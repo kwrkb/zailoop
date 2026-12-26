@@ -26,7 +26,6 @@ var funcs = template.FuncMap{
 	"ratio":     render.Ratio,
 	"term":      render.TermLabel,
 	"carryNote": render.CarriedOutNote,
-	"sheetURL":  render.SheetSearchURL,
 	"metric": func(o lifecycle.OutcomeLine) string {
 		return render.MetricLabel(o)
 	},
@@ -52,6 +51,7 @@ var funcs = template.FuncMap{
 	},
 	"yenSigned":         func(v int64) string { return render.YenValue(v) },
 	"yenShort":          render.YenShort,
+	"sheetURL":          render.SheetSearchURL,
 	"termID":            termID,
 	"disclaimer":        func() string { return render.Disclaimer },
 	"repo":              func() string { return render.Repo },
