@@ -498,18 +498,19 @@ func TestObligations(t *testing.T) {
 	assertYen(t, "zero", sheet.Obligations[2].Amount, 0)
 }
 
+// 比べる相手は 2026 年度の抜粋にする。testdata/2024・2025 は差し替え前の旧形式なので、
+// 新形式になった実データとは執行率の桁や最後の年度の翌年度繰越が違う（docs/data-survey.md §13）。
 func TestLoadSheetRealData(t *testing.T) {
 	if os.Getenv("ZAILOOP_TEST_REAL_DATA") != "1" {
 		t.Skip("set ZAILOOP_TEST_REAL_DATA=1 to scan data/csv")
 	}
 	start := time.Now()
-	sheet, err := (Dir{Path: "../../data/csv", Year: 2024}).LoadSheet("884")
+	sheet, err := (Dir{Path: "../../data/csv", Year: 2026}).LoadSheet("884")
 	elapsed := time.Since(start)
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertSheet884(t, sheet)
-	fixture, err := fixtureDir().LoadSheet("884")
+	fixture, err := fixtureDir2026().LoadSheet("884")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -530,7 +531,7 @@ func TestLoadSheetRealData(t *testing.T) {
 	if !reflect.DeepEqual(realData, fixtureData) {
 		t.Error("real-data sheet differs from the fixture sheet")
 	}
-	t.Logf("LoadSheet(884): %s (six complete CSV scans)", elapsed)
+	t.Logf("LoadSheet(884): %s (%d complete CSV scans)", elapsed, len(sheet.Source.Files))
 }
 
 func ExampleDir_LoadSheet() {
