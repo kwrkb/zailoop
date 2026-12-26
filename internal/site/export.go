@@ -261,7 +261,7 @@ type jsonSpending struct {
 	Unplaced  *int64   `json:"unplaced"`
 	Diff      *int64   `json:"diff"`
 	DiffRatio *float64 `json:"diffRatio"`
-	MatchedBy string   `json:"matchedBy"` // "direct" / "next_tier" / "unplaced"。合わない・照合しないなら空
+	MatchedBy string   `json:"matchedBy"` // "direct" / "next_tier" / "unplaced" / "next_tier_unplaced"。合わない・照合しないなら空
 }
 
 type jsonRelated struct {
@@ -851,6 +851,7 @@ func spendingJSON(c *yenConv, sp lifecycle.Spending) jsonSpending {
 	if sp.Matched {
 		j.MatchedBy = map[lifecycle.SpendingReading]string{
 			lifecycle.ReadingDirect: "direct", lifecycle.ReadingNextTier: "next_tier", lifecycle.ReadingUnplaced: "unplaced",
+			lifecycle.ReadingNextTierUnplaced: "next_tier_unplaced",
 		}[sp.Reading]
 	}
 	return j

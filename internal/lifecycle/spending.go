@@ -12,9 +12,10 @@ import (
 type SpendingReading int
 
 const (
-	ReadingDirect   SpendingReading = iota // 担当組織から直接支出したブロック＋間接経費（基本の読み方）
-	ReadingNextTier                        // 直接支出のブロックを、そこから支出を受けた次の段のブロックに置き換える（移替えなど）
-	ReadingUnplaced                        // 直接支出と言い切れないブロック（流れの記載がない、直接と経由の両方）も足す
+	ReadingDirect           SpendingReading = iota // 担当組織から直接支出したブロック＋間接経費（基本の読み方）
+	ReadingNextTier                                // 直接支出のブロックを、そこから支出を受けた次の段のブロックに置き換える（移替えなど）
+	ReadingUnplaced                                // 直接支出と言い切れないブロック（流れの記載がない、直接と経由の両方）も足す
+	ReadingNextTierUnplaced                        // 次の段に置き換えたうえで、直接支出と言い切れないブロックも足す
 )
 
 // spendingMatch は、支出の計が執行額と「合う」とみなす差の割合。端数の丸めを許す。
@@ -141,7 +142,8 @@ func buildSpending(s *rs.Sheet, n int) Spending {
 		sp.Matched = true
 		return sp
 	}
-	if next, ok := nextTierTotal(sp.Total.Value, order, totals, sources); ok && sp.matches(next) {
+	next, replaced := nextTierTotal(sp.Total.Value, order, totals, sources)
+	if replaced && sp.matches(next) {
 		sp.Matched, sp.Reading = true, ReadingNextTier
 		return sp
 	}
@@ -151,15 +153,23 @@ func buildSpending(s *rs.Sheet, n int) Spending {
 			return sp
 		}
 	}
+	for _, add := range []int64{orphan, both, orphan + both} {
+		if replaced && add != 0 && sp.matches(next+add) {
+			sp.Matched, sp.Reading = true, ReadingNextTierUnplaced
+			return sp
+		}
+	}
 	return sp
 }
 
 // nextTierTotal は、直接支出のブロックのうち次の段があるものを、次の段の合計に置き換えた計を返す。
 // 次の段は、そのブロックだけを支出元とするブロック。ほかの支出元もあるか、額が未記載のブロックが次の段にあれば置き換えない。
+// 移替えの額を 0 と書くシートもあるので、合計が 0 のブロックも置き換える。
+// 置き換えられるものはすべて置き換え、一部だけの組み合わせは試さない（ブロックが多いと偶然合い、本来の差を隠すため）。
 // 1 つも置き換えられなければ ok は false。
 func nextTierTotal(total int64, order []string, totals map[string]rs.Yen, sources map[string]blockSource) (_ int64, ok bool) {
 	for _, no := range order {
-		if !sources[no].direct() || totals[no].Value == 0 {
+		if !sources[no].direct() {
 			continue
 		}
 		var sum int64

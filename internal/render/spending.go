@@ -42,6 +42,8 @@ func SpendingNote(sp lifecycle.Spending) string {
 		s += "支出先の一部だけを載せるなどの書き方の違いや、桁の書き間違いでも起こる。"
 	case sp.Reading == lifecycle.ReadingNextTier:
 		s += "直接支出のブロックを、そこから支出を受けた次のブロックに置き換えると執行額と合う（ほかの府省庁への移替えなど）。"
+	case sp.Reading == lifecycle.ReadingNextTierUnplaced:
+		s += "直接支出のブロックを、そこから支出を受けた次のブロックに置き換え（ほかの府省庁への移替えなど）、支出元の記載がないブロックや、担当組織と別のブロックの両方から支出を受けたブロックも足すと執行額と合う。"
 	case sp.Reading == lifecycle.ReadingUnplaced:
 		s += "支出元の記載がないブロックや、担当組織と別のブロックの両方から支出を受けたブロックも足すと執行額と合う。"
 	}

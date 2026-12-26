@@ -58,7 +58,7 @@ index.html に埋め込んでいる一覧 JSON（キーが `n`, `rq` などの�
 
 最新シートの `latest.enacted.requestCoveredWithSupplementary` は、有効な正の要求額に対して当初が要求未満で、正の補正を加えると要求額以上になる場合に true。`latest.execution.execRateExCarried` は執行額 ÷（現額 − 翌年度繰越）の参考値（小数）。必要な額が欠ける、分母が正でない、繰越または執行額が負、執行額が分母を超える場合は null。繰越の導出元は `latest.settlement.carriedOutDerived` で確認できる。低執行の判定は従来どおりシートの `latest.execution.rate` に基づく。
 
-`latest.spending` は、FY `actualFY` の執行額と、担当組織から直接支出したブロックの計 `direct`＋国自らが支出する間接経費 `indirect`＝`total` の照合。`unplaced` は、支出元がはっきりしないため `total` に入れていないブロックの計（なければ `null`）。`diff` は `total − executed`、`diffRatio` はその絶対値 ÷ 執行額（小数）。`matchedBy` は執行額と 1% 以内で合った読み方で、`direct`（そのまま）/ `next_tier`（直接支出のブロックを、そこから支出を受けた次のブロックに置き換える。移替えなど）/ `unplaced`（支出元がはっきりしないブロックも足す）、合わなければ空文字列。`state` が `missing`（執行額か直接支出のブロックがない）・`not_computable`（執行額が 0 以下、足すブロックの額が未記載）のときは照合せず、金額は `null`。照合のためだけの値で、執行額の代わりにはしない。兆候 `spending_gap` は、`matchedBy` が空で `diffRatio` が閾値（meta.json の `thresholds.spendingGapRatio`）を超える事業に付く。
+`latest.spending` は、FY `actualFY` の執行額と、担当組織から直接支出したブロックの計 `direct`＋国自らが支出する間接経費 `indirect`＝`total` の照合。`unplaced` は、支出元がはっきりしないため `total` に入れていないブロックの計（なければ `null`）。`diff` は `total − executed`、`diffRatio` はその絶対値 ÷ 執行額（小数）。`matchedBy` は執行額と 1% 以内で合った読み方で、`direct`（そのまま）/ `next_tier`（直接支出のブロックを、そこから支出を受けた次のブロックに置き換える。移替えなど）/ `unplaced`（支出元がはっきりしないブロックも足す）/ `next_tier_unplaced`（その両方）、合わなければ空文字列。`state` が `missing`（執行額か直接支出のブロックがない）・`not_computable`（執行額が 0 以下、足すブロックの額が未記載）のときは照合せず、金額は `null`。照合のためだけの値で、執行額の代わりにはしない。兆候 `spending_gap` は、`matchedBy` が空で `diffRatio` が閾値（meta.json の `thresholds.spendingGapRatio`）を超える事業に付く。
 
 関連事業の `hasPage` は、同じ build でその事業のページを書いたかどうか。
 

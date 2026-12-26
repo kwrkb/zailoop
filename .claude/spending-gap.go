@@ -353,14 +353,14 @@ func check(p *project, fy int) *gap {
 	hint(near(s, ex-val(fy, func(x *budget) string { return x.supp })), "執行額から補正予算を引いた額と合う")
 	var tops []*block
 	for _, x := range p.blocks {
-		if p.place(x.number) == "直接" && x.total != 0 {
+		if p.place(x.number) == "直接" {
 			tops = append(tops, x)
 		}
 	}
 	for i, x := range tops {
-		hint(near(s-x.total, ex), "ブロック "+x.number+" を除くと執行額と合う")
+		hint(x.total != 0 && near(s-x.total, ex), "ブロック "+x.number+" を除くと執行額と合う")
 		for _, y := range tops[:i] {
-			hint(x.total == y.total && near(s-x.total, ex), "ブロック "+y.number+" と "+x.number+" が同額")
+			hint(x.total != 0 && x.total == y.total && near(s-x.total, ex), "ブロック "+y.number+" と "+x.number+" が同額")
 		}
 	}
 	// 一部のブロックだけ 1,000 倍・1,000 分の 1 で書かれた例。ブロックが多いと偶然合うので 6 つまで
@@ -383,6 +383,12 @@ func check(p *project, fy int) *gap {
 	}
 	if n, names := p.nextTier(tops); names != "" {
 		hint(near(s+n, ex), "ブロック "+names+" を次の段のブロックに置き換えると執行額と合う")
+		for _, add := range []int64{g.orphan, g.both, g.orphan + g.both} {
+			if add != 0 && near(s+n+add, ex) {
+				hint(true, "ブロック "+names+" を次の段のブロックに置き換え、流れの記載がないブロックなども足すと執行額と合う")
+				break
+			}
+		}
 	}
 	return g
 }
