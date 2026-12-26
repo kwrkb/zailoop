@@ -330,6 +330,8 @@ func evidenceText(ev lifecycle.Evidence) string {
 			s += fmt.Sprintf("（ほか %d 件）", n)
 		}
 		return s
+	case lifecycle.SignalSpendingGap:
+		return fmt.Sprintf("支出の計 %s・執行額 %s、差は執行額の %s（基準 %s 超）", render.YenShort(ev.Amount), render.YenShort(ev.Base), pct(ev.Observed), pct(ev.Threshold))
 	}
 	return ""
 }

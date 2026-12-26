@@ -517,6 +517,8 @@
         return `\u9054\u6210\u7387\u306E\u6700\u5927 > ${t.OutcomeOvershoot}%`;
       case "amount_revised":
         return `\u6539\u8A02\u306E\u5909\u5316\u7387 \u2265 ${t.RevisionRatio}`;
+      case "spending_gap":
+        return `\u5DEE/\u57F7\u884C\u984D > ${t.SpendingGapRatio}`;
       default:
         return "";
     }

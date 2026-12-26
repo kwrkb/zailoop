@@ -198,3 +198,20 @@ func TestDigestSupplementaryOnly(t *testing.T) {
 		t.Errorf("row sp = %v", r.Supp)
 	}
 }
+
+func TestSignalBadgesSpendingGap(t *testing.T) {
+	s := sheetWith(rs.BudgetTotal{Initial: y(1_000_000_000), Current: y(1_000_000_000), Executed: y(1_000_000_000), CarriedOut: y(0)})
+	s.Blocks = []rs.PayeeBlock{{Number: "A", Total: y(1_500_000_000)}}
+	s.Flows = []rs.Flow{{FromMinistry: true, To: "A"}}
+	tl := lifecycle.Track([]*rs.Sheet{s}, lifecycle.Thresholds{})
+	sm := lifecycle.SummarizeTimeline(tl, lifecycle.Thresholds{})
+	var got string
+	for _, b := range signalBadges(tl, sm.Signals, lifecycle.Thresholds{}) {
+		if b.Label == "執行額と支出先の差" {
+			got = b.Evidence
+		}
+	}
+	if want := "支出の計 15 億円・執行額 10 億円、差は執行額の 50%（基準 10% 超）"; got != want {
+		t.Errorf("evidence = %q, want %q", got, want)
+	}
+}

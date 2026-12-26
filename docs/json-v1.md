@@ -51,12 +51,14 @@ index.html に埋め込んでいる一覧 JSON（キーが `n`, `rq` などの�
 | `project` | 最新シートの 1-2（目的・概要・局・課・実施方法・事業概要 URL・備考など） |
 | `years[]` | 予算年度ごとの推移（`lifecycle.Timeline.Years`）。値は「その予算年度を含む最新のシート」から取り、`sourceSheetYear` がそのシート。古いシートとの差は `revisions[]`（`newBlank` は新しいシートのセルが空欄で 0 と読んだ） |
 | `loops[]` | シートごとの評価・反映と、翌年の当初予算（`lifecycle.Timeline.Loops`）。`closed` が false（翌年のシートがない）なら `nextInitial` などは `null`、判定は `unknown` |
-| `latest` | 最新シートの ①要求〜⑥反映、支出先ブロックの上位、関連事業、国庫債務負担行為等による契約、金額がすべて 0 の事業の注記 |
+| `latest` | 最新シートの ①要求〜⑥反映、支出先ブロックの上位（5-2 の支出元 `fromMinistry`・`from` つき）、執行額と支出先の照合 `spending`、関連事業、国庫債務負担行為等による契約、金額がすべて 0 の事業の注記 |
 | `pastParents` | 古いシートにだけ親事業として記載があるもの（シートの年度つき） |
 | `prevLoop`, `signals`, `notes` | 一覧と同じ判定（根拠つき）と兆候、シート間の差の注記 |
 | `splitRelations` | 1-5 に分割先・分割元の記載がある場合だけ。各行の `id` と `kind` はこの事業から見た相手と関係、`recordedId` と `sheetYear` は記載元の事業と年度。逆引きも含む。終了予定・廃止で判定が不明のループに同年度の分割先があれば `loops[].splitNote` に案内が入る |
 
 最新シートの `latest.enacted.requestCoveredWithSupplementary` は、有効な正の要求額に対して当初が要求未満で、正の補正を加えると要求額以上になる場合に true。`latest.execution.execRateExCarried` は執行額 ÷（現額 − 翌年度繰越）の参考値（小数）。必要な額が欠ける、分母が正でない、繰越または執行額が負、執行額が分母を超える場合は null。繰越の導出元は `latest.settlement.carriedOutDerived` で確認できる。低執行の判定は従来どおりシートの `latest.execution.rate` に基づく。
+
+`latest.spending` は、FY `actualFY` の執行額と、担当組織から直接支出したブロックの計 `direct`＋国自らが支出する間接経費 `indirect`＝`total` の照合。`unplaced` は、支出元がはっきりしないため `total` に入れていないブロックの計（なければ `null`）。`diff` は `total − executed`、`diffRatio` はその絶対値 ÷ 執行額（小数）。`matchedBy` は執行額と 1% 以内で合った読み方で、`direct`（そのまま）/ `next_tier`（直接支出のブロックを、そこから支出を受けた次のブロックに置き換える。移替えなど）/ `unplaced`（支出元がはっきりしないブロックも足す）/ `next_tier_unplaced`（その両方）、合わなければ空文字列。`state` が `missing`（執行額か直接支出のブロックがない）・`not_computable`（執行額が 0 以下、足すブロックの額か間接経費の金額が未記載）のときは照合せず、金額は `null`。照合のためだけの値で、執行額の代わりにはしない。兆候 `spending_gap` は、`matchedBy` が空で `diffRatio` が閾値（meta.json の `thresholds.spendingGapRatio`）を超える事業に付く。
 
 関連事業の `hasPage` は、同じ build でその事業のページを書いたかどうか。
 

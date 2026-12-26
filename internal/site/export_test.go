@@ -229,6 +229,13 @@ func TestBuildJSONProjectMatchesHTML(t *testing.T) {
 		if p.Project.Name == "" || !strings.Contains(page, p.Project.Name) {
 			t.Errorf("%s: name %q not on the page", p.ID, p.Project.Name)
 		}
+		sp := p.Latest.Spending
+		if (sp.State == "ok") != (sp.Total != nil) || (sp.State == "ok") != strings.Contains(page, "執行額との照合（このサイトの計算）") {
+			t.Errorf("%s: spending %+v does not match the page", p.ID, sp)
+		}
+		if sp.Total != nil && !strings.Contains(page, render.YenValue(*sp.Direct)) {
+			t.Errorf("%s: direct spending %d not on the page", p.ID, *sp.Direct)
+		}
 		for _, y := range p.Years {
 			for name, v := range map[string]*int64{"initial": y.Initial, "current": y.Current, "executed": y.Executed} {
 				if v != nil && !strings.Contains(page, render.YenValue(*v)) {

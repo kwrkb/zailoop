@@ -22,6 +22,8 @@ function thresholdText(code: string, meta: Meta): string {
       return `達成率の最大 > ${t.OutcomeOvershoot}%`;
     case "amount_revised":
       return `改訂の変化率 ≥ ${t.RevisionRatio}`;
+    case "spending_gap":
+      return `差/執行額 > ${t.SpendingGapRatio}`;
     default:
       return "";
   }

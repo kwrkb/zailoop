@@ -225,7 +225,10 @@ func text(p *printer, lc *lifecycle.Lifecycle) {
 			if b.Role != "" {
 				line += "（" + b.Role + "）"
 			}
-			p.kv(line, Yen(b.Total))
+			p.kv(line, Yen(b.Total)+"  "+PayeeFrom(b))
+		}
+		if note := SpendingNote(lc.Spending); note != "" {
+			p.kv("執行額との照合（zailoop の計算）", note)
 		}
 	}
 

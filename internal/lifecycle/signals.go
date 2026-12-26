@@ -19,11 +19,13 @@ type Thresholds struct {
 	OutcomeShortfall float64 // アウトカム達成率（%）の最小値がこれ未満で「未達」
 	OutcomeOvershoot float64 // アウトカム達成率（%）の最大値がこれ超で「超過」
 	RevisionRatio    float64 // シート間の改訂で |新−旧|/|旧| がこれ以上なら「シート間の改訂」
+	SpendingGapRatio float64 // |支出の計−執行額|/執行額 がこれを超えると「執行額と支出先の差」
 }
 
 // DefaultThresholds は 2024 年度実データの分布から置いた既定値
 // （当初/要求比の p10 ≈ 0.55、執行率の p25 ≈ 0.64、不用率の p75 ≈ 0.17）。
 // RevisionRatio は 2024→2025 シートでごく小さな改訂を除く値（対象の改訂がある 93 事業 → 70 事業。1% 未満の改訂 47 件のうち 33 件は 0.1% 未満）。
+// SpendingGapRatio は、照合できた事業の約 94% が 1% 以内で合う分布から、端数や少額の記載漏れを除く値（2024〜2026 年度シート）。
 func DefaultThresholds() Thresholds {
 	return Thresholds{
 		RequestGapRatio:  0.5,
@@ -33,6 +35,7 @@ func DefaultThresholds() Thresholds {
 		OutcomeShortfall: 80,
 		OutcomeOvershoot: 200,
 		RevisionRatio:    0.01,
+		SpendingGapRatio: 0.1,
 	}
 }
 
@@ -60,6 +63,9 @@ func (t Thresholds) WithDefaults() Thresholds {
 	if t.RevisionRatio == 0 {
 		t.RevisionRatio = d.RevisionRatio
 	}
+	if t.SpendingGapRatio == 0 {
+		t.SpendingGapRatio = d.SpendingGapRatio
+	}
 	return t
 }
 
@@ -79,6 +85,7 @@ const (
 	SignalReflectionContradicted                    // 縮減・廃止・終了予定なのに翌年の当初予算が増えた（複数年度）
 	SignalRequestZeroed                             // 概算要求があったのに翌年の当初予算が 0（複数年度）
 	SignalAmountRevised                             // 同じ予算年度の金額がシート間で変わった（複数年度）
+	SignalSpendingGap                               // 執行額と、支出先の欄から求めた支出の計が離れている
 )
 
 // Has は s が f をすべて含むとき true。
@@ -115,6 +122,7 @@ var SignalInfo = []SignalDesc{
 	{SignalReflectionContradicted, "reflection_needs_review", "反映要確認", "前年シートの反映状況が縮減・廃止・終了予定だったのに、翌年の当初予算が増えた（事業の再編・移管などの可能性もある）"},
 	{SignalRequestZeroed, "request_zeroed", "要求ゼロ査定", "前年シートで概算要求があったのに、翌年の当初予算が 0"},
 	{SignalAmountRevised, "amount_revised", "シート間の改訂", "古いシートと新しいシートで、同じ予算年度の当初予算、または確定済みの年度の現額・執行額が変わった（当年度だった現額は 0 になった場合だけ）。組み替えや記入の訂正でも起こる"},
+	{SignalSpendingGap, "spending_gap", "執行額と支出先の差", "執行額と、担当組織から直接支出したブロックの合計に間接経費を足した額が離れている。支出先の一部だけを載せる、執行額に翌年度への繰越分を含める、法人の自己収入も載せるといった書き方の違いや、桁の書き間違いでも起こる。直接支出のブロックをすべて次の支出先に置き換える（移替えなど）、支出元の記載がはっきりしないブロックを足す、のどちらかまたは両方で執行額と合う事業と、執行額が 0 円・空欄の事業は含まない"},
 }
 
 // DetectLoop は翌年のシートと突き合わせたループから兆候を判定する。
@@ -207,6 +215,9 @@ func Detect(lc *Lifecycle, th Thresholds) Signal {
 	if lc.Settlement.UnusedState == StateNeedsReview {
 		s |= SignalNegativeUnused
 	}
+	if sp := lc.Spending; sp.State == StateOK && !sp.Matched && sp.Ratio() > th.SpendingGapRatio {
+		s |= SignalSpendingGap
+	}
 	mn, mx, ok, outcomes := outcomeRange(lc)
 	if ok {
 		if mn < th.OutcomeShortfall {
@@ -294,6 +305,7 @@ type Evidence struct {
 //   - reflection_needs_review: Year=S, Text=S シートの反映状況, Base=FY S 当初, Amount=FY S+1 当初
 //   - request_zeroed: Year=S, Base=S シートの FY S+1 概算要求, Amount=FY S+1 当初
 //   - amount_revised: Revisions=QualifyingRevisions
+//   - spending_gap: Amount=支出の計, Base=執行額, Observed=|差|/執行額, Threshold
 func Explain(tl *Timeline, s Signal, th Thresholds) []Evidence {
 	th = th.WithDefaults()
 	lc := tl.Latest
@@ -335,6 +347,8 @@ func Explain(tl *Timeline, s Signal, th Thresholds) []Evidence {
 			ev.Year, ev.Base, ev.Amount = prev.SheetYear, prev.NextRequest, prev.NextInitial
 		case SignalAmountRevised:
 			ev.Revisions = QualifyingRevisions(tl, th)
+		case SignalSpendingGap:
+			ev.Amount, ev.Base, ev.Observed, ev.Threshold = lc.Spending.Total, lc.Spending.Executed, lc.Spending.Ratio(), th.SpendingGapRatio
 		}
 		out = append(out, ev)
 	}
