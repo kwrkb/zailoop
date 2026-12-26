@@ -69,6 +69,11 @@
 - 1% 以内で合わなければ、次の段への置き換え（`ReadingNextTier`）、支出元がはっきりしないブロックの加算（`ReadingUnplaced`）の順に試す。どれでも合わず閾値を超えると `SignalSpendingGap`
 - 文言は `render.SpendingNote`・`render.PayeeFrom`（CLI と HTML で共通）、JSON は `latest.spending` と `latest.payees[].fromMinistry`・`from`
 
+## 一者応札等の理由（5-1）
+
+- `rs.Contract.Reason` → `lifecycle.Lifecycle.ContractReasons`（`internal/lifecycle/reasons.go`。同じ文を 1 つにまとめ、ダッシュだけの記載を除く）。最新シートだけ。兆候・集計には使わない
+- 注記と契約の書き方は `render/reasons.go`（CLI と HTML で共通）。CLI は記載ごとに契約 3 件、HTML と JSON は全件、MCP は 5 件と `contractCount`
+
 ## データの置き場
 
 - `data/raw/<name>.zip` 取得した ZIP（不正なものは `.bad` に退避）

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
+	"html"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -435,5 +436,32 @@ func TestMCPFixture(t *testing.T) {
 		if !bytes.Equal(a, b) {
 			t.Errorf("mcp/test/fixtures/%s/%s が testdata からの出力と違う。go test ./internal/site -run TestMCPFixture -update-mcp-fixture で書き直す", jsonDir, rel)
 		}
+	}
+}
+
+// 2024 年度だけの結合では ID 11 に一者応札等の理由の記載がある。JSON は同じ文をまとめ、契約はすべて持つ。
+func TestBuildJSONContractReasons(t *testing.T) {
+	out, root := buildTestdataJSON(t, 2024)
+	b, err := os.ReadFile(filepath.Join(root, jsonDir, "p", "11.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var p jsonProject
+	if err := json.Unmarshal(b, &p); err != nil {
+		t.Fatal(err)
+	}
+	page, err := os.ReadFile(filepath.Join(out, "p", "11.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	contracts := 0
+	for _, r := range p.Latest.ContractReasons {
+		contracts += len(r.Contracts)
+		if !strings.Contains(string(page), "<p>"+html.EscapeString(r.Text)+"</p>") {
+			t.Errorf("理由がページにない: %q", r.Text)
+		}
+	}
+	if len(p.Latest.ContractReasons) != 3 || contracts != 4 {
+		t.Errorf("記載 %d 種類・契約 %d 件, want 3, 4", len(p.Latest.ContractReasons), contracts)
 	}
 }

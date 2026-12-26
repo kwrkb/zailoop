@@ -8,8 +8,11 @@ import (
 var payeeColumns = []string{
 	"支出先ブロック番号", "支出先ブロック名", "支出先の数", "事業を行う上での役割", "ブロックの合計支出額",
 	"支出先名", "法人番号", "所在地", "法人種別", "支出先の合計支出額",
-	"契約概要", "金額", "契約方式等", "具体的な契約方式等", "入札者数", "落札率",
+	"契約概要", "金額", "契約方式等", "具体的な契約方式等", "入札者数", "落札率", ContractReasonColumn,
 }
+
+// ContractReasonColumn は Contract.Reason の元の列名。表示の注記にも使う。
+const ContractReasonColumn = "一者応札・一者応募又は競争性のない随意契約となった理由及び改善策（支出額10億円以上）"
 
 type payeeBuilder struct {
 	sheet                  *Sheet
@@ -69,6 +72,7 @@ func (b *payeeBuilder) row(r *csvRow) error {
 	payee.Contracts = append(payee.Contracts, Contract{
 		Summary: r.text("契約概要"), Amount: amount, Method: r.text("契約方式等"),
 		MethodDetail: r.text("具体的な契約方式等"), Bidders: r.text("入札者数"), Rate: r.text("落札率"),
+		Reason: r.text(ContractReasonColumn),
 	})
 	return nil
 }

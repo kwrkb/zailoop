@@ -182,6 +182,7 @@ type Contract struct {
 	MethodDetail string // 具体的な契約方式等
 	Bidders      string // 入札者数
 	Rate         string // 落札率
+	Reason       string // 一者応札・一者応募又は競争性のない随意契約となった理由及び改善策（支出額10億円以上）
 }
 
 // Payee は 5-1 の支出先。合計行（「支出先の合計支出額」が入る行）と契約行を 1 つに畳む。

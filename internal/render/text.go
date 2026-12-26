@@ -29,6 +29,9 @@ const Repo = "https://github.com/kwrkb/zailoop"
 // 詳細ページの URL に使う。
 const SiteURL = "https://zailoop.kwrkb.com/"
 
+// maxReasonContracts は、同じ理由の記載がある契約を CLI で並べる件数の上限。HTML と JSON にはすべて出す。
+const maxReasonContracts = 3
+
 // SheetSearchURL は、見える化サイトのシート検索を事業年度と予算事業ID で絞った画面の URL。
 // その事業のシート 1 件だけが並び、「詳細」から原本を開ける。閲覧者が開くためのリンクで、zailoop はこの URL を取得しない。
 // ID は 6 桁に 0 で埋める。数字でない ID なら空文字列。
@@ -240,6 +243,21 @@ func text(p *printer, lc *lifecycle.Lifecycle) {
 		}
 		if note := SpendingNote(lc.Spending); note != "" {
 			p.kv("執行額との照合（zailoop の計算）", note)
+		}
+	}
+
+	if len(lc.ContractReasons) > 0 {
+		p.h("一者応札・随意契約などの理由と改善策", fmt.Sprintf("%d年度シートの記載どおり %s", lc.SheetYear, ContractReasonCount(lc.ContractReasons)))
+		p.f("  %s", ContractReasonNote)
+		for _, r := range lc.ContractReasons {
+			p.f("  - %s", strings.ReplaceAll(r.Text, "\n", "\n    "))
+			for i, c := range r.Contracts {
+				if i == maxReasonContracts {
+					p.f("      ほか %d 件", len(r.Contracts)-i)
+					break
+				}
+				p.f("      %s", strings.Join(nonEmpty(c.Block, Yen(c.Amount), c.Payee, c.Summary, ContractMethod(c)), "  "))
+			}
 		}
 	}
 

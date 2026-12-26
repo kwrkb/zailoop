@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/kwrkb/zailoop/internal/lifecycle"
+	"github.com/kwrkb/zailoop/internal/render"
 	"github.com/kwrkb/zailoop/internal/rs"
 )
 
@@ -98,6 +99,41 @@ func TestDetailObligationsCollapseOverTen(t *testing.T) {
 		}
 		if got := strings.Contains(buf.String(), "件を表示</summary>"); got != collapsed {
 			t.Errorf("%d contracts: collapsed = %v, want %v", n, got, collapsed)
+		}
+	}
+}
+
+func TestDetailContractReasons(t *testing.T) {
+	y := rs.Yen{Value: 1, Valid: true}
+	page := func(kinds, perKind int) string {
+		var cs []rs.Contract
+		for i := 0; i < kinds; i++ {
+			for j := 0; j < perKind; j++ {
+				cs = append(cs, rs.Contract{Summary: "契約", Amount: y, Bidders: "1", Reason: fmt.Sprintf("理由<%d>", i)})
+			}
+		}
+		s := &rs.Sheet{FiscalYear: 2026, Project: rs.Project{ID: "1", Name: "x"},
+			Blocks: []rs.PayeeBlock{{Number: "A", Total: y, Payees: []rs.Payee{{Name: "支出先", Contracts: cs}}}}}
+		tl := lifecycle.Track([]*rs.Sheet{s}, lifecycle.Thresholds{})
+		var buf bytes.Buffer
+		if err := writeDetail(&buf, tl, lifecycle.SummarizeTimeline(tl, lifecycle.Thresholds{}), lifecycle.Thresholds{}, nil, "now"); err != nil {
+			t.Fatal(err)
+		}
+		return buf.String()
+	}
+	if strings.Contains(page(0, 0), `id="contract-reasons"`) {
+		t.Error("記載がなければ節を出さない")
+	}
+	for _, c := range []struct {
+		kinds, perKind        int
+		byKind, byKindInsides bool
+	}{{1, 1, false, false}, {5, 5, false, false}, {6, 1, true, false}, {1, 6, false, true}} {
+		out := page(c.kinds, c.perKind)
+		if !strings.Contains(out, "<p>理由&lt;0&gt;</p>") || !strings.Contains(out, render.ContractReasonNote) || strings.Count(out, "<br><span class=\"sub\">支出先</span>") != c.kinds*c.perKind {
+			t.Errorf("%+v: 原文・注記・契約のどれかが欠けている", c)
+		}
+		if strings.Contains(out, "種類の記載を表示</summary>") != c.byKind || strings.Contains(out, "<summary>この記載の契約") != c.byKindInsides {
+			t.Errorf("%+v: 折りたたみが違う", c)
 		}
 	}
 }

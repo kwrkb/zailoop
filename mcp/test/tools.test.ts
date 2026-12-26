@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Cache, DataMissingError, type Store } from "../src/data.ts";
-import { MAX_LIMIT, NotFoundError, getLifecycle, getProject, searchProjects, terms } from "../src/tools.ts";
+import { MAX_ITEMS, MAX_LIMIT, MAX_REASON_CONTRACTS, NotFoundError, getLifecycle, getProject, searchProjects, terms } from "../src/tools.ts";
 
 // testdata（2024・2025・2026）を zailoop build --json-out で書き出したもの（Go の TestMCPFixture が最新かを確かめる）
 const FIXTURE = join(import.meta.dirname, "fixtures", "data", "v1");
@@ -177,4 +177,35 @@ test("both detail tools expose recorded splits and accept older JSON without the
   assert.deepEqual((await getProject(c, "884")).splitRelations, [split]);
   assert.deepEqual((await getLifecycle(c, "884")).splitRelations, [split]);
   assert.deepEqual((await getProject(cache(), "884")).splitRelations, []);
+});
+
+test("get_project keeps contract reasons verbatim, caps contracts per reason and tolerates JSON without the field", async () => {
+  const store = (reasons: unknown): Store => {
+    const base = fileStore(FIXTURE);
+    return {
+      async get<T>(path: string): Promise<T | null> {
+        const v = await base.get<any>(path);
+        if (path === "p/884.json") v.latest.contractReasons = reasons;
+        return v as T;
+      },
+    };
+  };
+  const contracts = Array.from({ length: MAX_REASON_CONTRACTS + 1 }, (_, i) => ({ block: "A", summary: `契約${i}`, amount: i }));
+  const text = "理由\n" + "長い記載".repeat(250);
+  const r = await getProject(new Cache(store([{ text, contracts }, { text: "短い記載", contracts: contracts.slice(0, 1) }])), "884");
+  const got = r.latest.contractReasons as { text: string; contractCount: number; contracts: unknown[] }[];
+  assert.equal(got[0].text, text);
+  assert.equal(got[0].contractCount, MAX_REASON_CONTRACTS + 1);
+  assert.deepEqual(got[0].contracts, contracts.slice(0, MAX_REASON_CONTRACTS));
+  assert.deepEqual([got[1].contractCount, got[1].contracts.length], [1, 1]);
+  assert.equal(r.omitted.filter((o) => o.startsWith("latest.contractReasons[].contracts")).length, 1);
+
+  const many = Array.from({ length: MAX_ITEMS + 1 }, (_, i) => ({ text: `記載${i}`, contracts: contracts.slice(0, 1) }));
+  const capped = await getProject(new Cache(store(many)), "884");
+  assert.equal((capped.latest.contractReasons as unknown[]).length, MAX_ITEMS);
+  assert.ok(capped.omitted.some((o) => o.startsWith("latest.contractReasons:")));
+
+  const old = await getProject(new Cache(store(undefined)), "884");
+  assert.deepEqual(old.latest.contractReasons, []);
+  assert.deepEqual(old.omitted, []);
 });
