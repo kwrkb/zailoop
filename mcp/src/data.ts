@@ -95,7 +95,12 @@ export interface Project extends Head {
   project: Record<string, unknown> & { name: string; ministry: string };
   years: Record<string, unknown>[];
   loops: Loop[];
-  latest: Record<string, unknown> & { sheetYear: number; actualFY: number };
+  latest: Record<string, unknown> & {
+    sheetYear: number;
+    actualFY: number;
+    /** 5-1 の一者応札・随意契約の理由と改善策の原文。この欄が入る前の JSON にはない */
+    contractReasons?: { text: string; contracts: Record<string, unknown>[] }[];
+  };
   /** 古いシートにだけ親事業として記載があるもの（sheetYear つき。VISION 設計判断 14） */
   pastParents: { sheetYear: number; id: string; name: string; kind: string; hasPage: boolean }[];
   splitRelations?: { sheetYear: number; recordedId: string; id: string; name: string; kind: string; hasPage: boolean }[];

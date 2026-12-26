@@ -215,6 +215,20 @@
 </section>
 {{end}}
 
+{{with .LC.ContractReasons}}
+<section class="stage" id="contract-reasons"><h2>一者応札・随意契約などの理由と改善策 <small>{{$.LC.SheetYear}}年度シートの記載どおり {{reasonCount .}}</small></h2>
+  <p class="sub">{{reasonNote}}</p>
+  {{if gt (len .) 5}}<details><summary>{{len .}} 種類の記載を表示</summary>{{end}}
+  {{range .}}<div class="reason"><p>{{.Text}}</p>
+  {{if gt (len .Contracts) 5}}<details><summary>この記載の契約 {{len .Contracts}} 件</summary>{{end}}
+  <table class="blocks obligations"><thead><tr><th>ブロック</th><th>契約概要・支出先</th><th class="num">金額</th><th>契約方式等</th></tr></thead><tbody>
+  {{range .Contracts}}<tr><th>{{.Block}}</th><td>{{or .Summary "（契約概要の記載なし）"}}{{with .Payee}}<br><span class="sub">{{.}}</span>{{end}}</td><td class="num">{{yen .Amount}}</td><td>{{contractMethod .}}</td></tr>{{end}}
+  </tbody></table>
+  {{if gt (len .Contracts) 5}}</details>{{end}}</div>{{end}}
+  {{if gt (len .) 5}}</details>{{end}}
+</section>
+{{end}}
+
 {{if .LC.Obligations}}
 <section class="stage" id="obligations"><h2>国庫債務負担行為等による契約 <small>{{.LC.SheetYear}}年度シートの記載どおり {{len .LC.Obligations}} 件。予算表の執行額・支出先の支出額とは別の欄で、足し合わせない</small></h2>
   {{if gt (len .LC.Obligations) 10}}<details><summary>{{len .LC.Obligations}} 件を表示</summary>{{end}}

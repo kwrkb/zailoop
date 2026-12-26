@@ -169,12 +169,14 @@ type Lifecycle struct {
 	Evaluation Evaluation
 	Reflection Reflection
 
-	Payees      []PayeeSummary // 金額上位。BlockCount と合わせて「ほか n ブロック」を出す
-	BlockCount  int
-	Spending    Spending   // 執行額と支出先の記載の照合
-	BudgetYears []int      // シートにある予算年度（昇順）
-	Years       []YearLine // 予算年度ごとの当初・現額・執行（昇順）
-	Notes       []string   // 整合チェックの警告（rs の Issues を含む）
+	Payees     []PayeeSummary // 金額上位。BlockCount と合わせて「ほか n ブロック」を出す
+	BlockCount int
+	// ContractReasons は 5-1 の一者応札・随意契約の理由と改善策（シートの記載どおり）。兆候や金額の集計には使わない。
+	ContractReasons []ContractReason
+	Spending        Spending   // 執行額と支出先の記載の照合
+	BudgetYears     []int      // シートにある予算年度（昇順）
+	Years           []YearLine // 予算年度ごとの当初・現額・執行（昇順）
+	Notes           []string   // 整合チェックの警告（rs の Issues を含む）
 
 	Related []rs.Related // 1-5 の関連事業（シートの記載どおり）
 	// Obligations は 5-4 の国庫債務負担行為等による契約（シートの記載どおり）。
@@ -236,6 +238,7 @@ func Build(s *rs.Sheet, opt Options) *Lifecycle {
 	lc.Evaluation = buildEvaluation(s, n)
 	lc.Reflection = buildReflection(s, n)
 	lc.Payees, lc.BlockCount = buildPayees(s, top)
+	lc.ContractReasons = buildContractReasons(s)
 	lc.Spending = buildSpending(s, n)
 	lc.Related = s.Related
 	lc.Obligations = s.Obligations

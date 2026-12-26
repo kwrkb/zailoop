@@ -19,15 +19,18 @@ var templateFS embed.FS
 var assetFS embed.FS
 
 var funcs = template.FuncMap{
-	"yen":       render.Yen,
-	"amt":       amtHTML,
-	"amtp":      amtInline,
-	"loopDelta": loopDelta,
-	"ratio":     render.Ratio,
-	"term":      render.TermLabel,
-	"carryNote": render.CarriedOutNote,
-	"payeeFrom": render.PayeeFrom,
-	"spendNote": render.SpendingNote,
+	"yen":            render.Yen,
+	"amt":            amtHTML,
+	"amtp":           amtInline,
+	"loopDelta":      loopDelta,
+	"ratio":          render.Ratio,
+	"term":           render.TermLabel,
+	"carryNote":      render.CarriedOutNote,
+	"payeeFrom":      render.PayeeFrom,
+	"spendNote":      render.SpendingNote,
+	"reasonNote":     func() string { return render.ContractReasonNote },
+	"reasonCount":    render.ContractReasonCount,
+	"contractMethod": render.ContractMethod,
 	"metric": func(o lifecycle.OutcomeLine) string {
 		return render.MetricLabel(o)
 	},
