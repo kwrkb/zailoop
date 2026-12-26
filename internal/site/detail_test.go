@@ -285,3 +285,22 @@ func TestIndexRowPastLoops(t *testing.T) {
 		t.Errorf("pl should be omitted when empty: %s", js)
 	}
 }
+
+func TestDetailOfficialSheetLinks(t *testing.T) {
+	sheets := []*rs.Sheet{
+		{FiscalYear: 2024, Project: rs.Project{ID: "719", Name: "x"}},
+		{FiscalYear: 2026, Project: rs.Project{ID: "719", Name: "x"}},
+	}
+	tl := lifecycle.Track(sheets, lifecycle.Thresholds{})
+	var buf bytes.Buffer
+	if err := writeDetail(&buf, tl, lifecycle.SummarizeTimeline(tl, lifecycle.Thresholds{}), lifecycle.Thresholds{}, nil, "now"); err != nil {
+		t.Fatal(err)
+	}
+	// 手元にあるシートの年度だけにリンクを張る
+	for year, want := range map[int]int{2024: 1, 2025: 0, 2026: 1} {
+		link := fmt.Sprintf(`href="https://rssystem.go.jp/project?fiscalYear=%d&amp;projectNumbers=000719"`, year)
+		if got := strings.Count(buf.String(), link); got != want {
+			t.Errorf("%d: %d links, want %d", year, got, want)
+		}
+	}
+}

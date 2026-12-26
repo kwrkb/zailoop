@@ -53,6 +53,7 @@ var funcs = template.FuncMap{
 	},
 	"yenSigned":         func(v int64) string { return render.YenValue(v) },
 	"yenShort":          render.YenShort,
+	"sheetURL":          render.SheetSearchURL,
 	"termID":            termID,
 	"disclaimer":        func() string { return render.Disclaimer },
 	"repo":              func() string { return render.Repo },

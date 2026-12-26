@@ -29,6 +29,17 @@ const Repo = "https://github.com/kwrkb/zailoop"
 // 詳細ページの URL に使う。
 const SiteURL = "https://zailoop.kwrkb.com/"
 
+// SheetSearchURL は、見える化サイトのシート検索を事業年度と予算事業ID で絞った画面の URL。
+// その事業のシート 1 件だけが並び、「詳細」から原本を開ける。閲覧者が開くためのリンクで、zailoop はこの URL を取得しない。
+// ID は 6 桁に 0 で埋める。数字でない ID なら空文字列。
+func SheetSearchURL(sheetYear int, id string) string {
+	n, err := strconv.ParseUint(id, 10, 32)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("https://rssystem.go.jp/project?fiscalYear=%d&projectNumbers=%06d", sheetYear, n)
+}
+
 // SourceSummary は元になった CSV 群の 1 行要約。CLI と HTML で同じ文言を使う。
 // 例: 「2024年度・2025年度の配布 CSV（表 1-2, 1-5, 2-1）」。ファイルの記録が無ければ空文字列。
 func SourceSummary(sources []rs.Source) string {
