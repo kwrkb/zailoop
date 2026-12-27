@@ -340,3 +340,44 @@ func TestDetailOfficialSheetLinks(t *testing.T) {
 		}
 	}
 }
+
+func TestDetailLegalBasis(t *testing.T) {
+	page := func(laws, provisions, plans int) string {
+		s := &rs.Sheet{FiscalYear: 2026, Project: rs.Project{ID: "1", Name: "x"}}
+		for i := range laws {
+			for j := range provisions {
+				s.Laws = append(s.Laws, rs.Law{Name: fmt.Sprintf("法<%d>", i), ID: "503AC0000000001", Article: fmt.Sprintf("第%d条", j)})
+			}
+		}
+		for i := range plans {
+			s.Plans = append(s.Plans, rs.Plan{Name: fmt.Sprintf("計画<%d>", i), URL: "https://a.example/?x=1"})
+		}
+		if plans > 0 {
+			s.Laws = append(s.Laws, rs.Law{Name: "ID なしの法", ID: "IDなし"})
+			s.Plans[0].URL = "https://a.example/、https://b.example/"
+		}
+		tl := lifecycle.Track([]*rs.Sheet{s}, lifecycle.Thresholds{})
+		var buf bytes.Buffer
+		if err := writeDetail(&buf, tl, lifecycle.SummarizeTimeline(tl, lifecycle.Thresholds{}), lifecycle.Thresholds{}, nil, "now"); err != nil {
+			t.Fatal(err)
+		}
+		return buf.String()
+	}
+	if strings.Contains(page(0, 0, 0), `id="legal-basis"`) {
+		t.Error("記載がなければ節を出さない")
+	}
+	out := page(1, 5, 2)
+	for _, want := range []string{render.LegalBasisNote, `<a href="https://laws.e-gov.go.jp/law/503AC0000000001" rel="external">法&lt;0&gt;</a>`, "条: 第4条",
+		`<span class="raw">ID なしの法</span> <span class="sub">法令ID IDなし</span>`,
+		`<span class="sub raw">https://a.example/、https://b.example/</span>`, `<a class="sub" href="https://a.example/?x=1" rel="external">`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("ページに %q がない", want)
+		}
+	}
+	if strings.Contains(out, "件を表示</summary>") || strings.Contains(out, "<summary>条・項・号") {
+		t.Error("少なければ折りたたまない")
+	}
+	if out := page(11, 6, 11); strings.Count(out, "件を表示</summary>") != 2 || strings.Count(out, "<summary>条・項・号 6 件</summary>") != 11 {
+		t.Error("法令・計画が 11 件以上、条・項・号が 6 件以上なら折りたたむ")
+	}
+}

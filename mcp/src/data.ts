@@ -100,6 +100,10 @@ export interface Project extends Head {
     actualFY: number;
     /** 5-1 の一者応札・随意契約の理由と改善策の原文。この欄が入る前の JSON にはない */
     contractReasons?: { text: string; contracts: Record<string, unknown>[] }[];
+    /** 1-3 の根拠法令。この欄が入る前の JSON にはない */
+    laws?: (Record<string, unknown> & { provisions: Record<string, unknown>[] })[];
+    /** 1-3 の関係する計画・通知等。この欄が入る前の JSON にはない */
+    plans?: Record<string, unknown>[];
   };
   /** 古いシートにだけ親事業として記載があるもの（sheetYear つき。VISION 設計判断 14） */
   pastParents: { sheetYear: number; id: string; name: string; kind: string; hasPage: boolean }[];

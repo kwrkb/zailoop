@@ -209,3 +209,30 @@ test("get_project keeps contract reasons verbatim, caps contracts per reason and
   assert.deepEqual(old.latest.contractReasons, []);
   assert.deepEqual(old.omitted, []);
 });
+
+test("get_project returns the recorded legal basis, caps long lists and tolerates JSON without the fields", async () => {
+  const real = await getProject(cache(), "11");
+  const laws = real.latest.laws as { lawId: string; url: string; provisionCount: number; provisions: unknown[] }[];
+  assert.equal(laws[0].url, `https://laws.e-gov.go.jp/law/${laws[0].lawId}`);
+  assert.deepEqual([laws[0].provisionCount, laws[0].provisions.length], [1, 1]);
+  assert.equal((real.latest.plans as unknown[]).length, 1);
+
+  const store = (laws: unknown, plans: unknown): Store => {
+    const base = fileStore(FIXTURE);
+    return {
+      async get<T>(path: string): Promise<T | null> {
+        const v = await base.get<any>(path);
+        if (path === "p/884.json") Object.assign(v.latest, { laws, plans });
+        return v as T;
+      },
+    };
+  };
+  const many = Array.from({ length: MAX_ITEMS + 1 }, (_, i) => ({ article: `第${i}条` }));
+  const r = await getProject(new Cache(store([{ name: "甲法", provisions: many }], many)), "884");
+  const law = (r.latest.laws as typeof laws)[0];
+  assert.deepEqual([law.provisionCount, law.provisions.length, (r.latest.plans as unknown[]).length], [MAX_ITEMS + 1, MAX_ITEMS, MAX_ITEMS]);
+  assert.equal(r.omitted.length, 2);
+
+  const old = await getProject(new Cache(store(undefined, undefined)), "884");
+  assert.deepEqual([old.latest.laws, old.latest.plans, old.omitted], [[], [], []]);
+});

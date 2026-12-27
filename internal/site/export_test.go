@@ -465,3 +465,29 @@ func TestBuildJSONContractReasons(t *testing.T) {
 		t.Errorf("記載 %d 種類・契約 %d 件, want 3, 4", len(p.Latest.ContractReasons), contracts)
 	}
 }
+
+func TestBuildJSONLegalBasis(t *testing.T) {
+	_, root := buildTestdataJSON(t, 2024, 2025, 2026)
+	read := func(id string) jsonLatest {
+		b, err := os.ReadFile(filepath.Join(root, jsonDir, "p", id+".json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), `"laws":null`) || strings.Contains(string(b), `"plans":null`) || strings.Contains(string(b), `"provisions":null`) {
+			t.Errorf("%s: 記載がないときは null でなく空の配列にする", id)
+		}
+		var p jsonProject
+		if err := json.Unmarshal(b, &p); err != nil {
+			t.Fatal(err)
+		}
+		return p.Latest
+	}
+	l := read("11")
+	if len(l.Laws) != 1 || l.Laws[0].LawID != "503AC0000000036" || l.Laws[0].URL != "https://laws.e-gov.go.jp/law/503AC0000000036" ||
+		len(l.Laws[0].Provisions) != 1 || l.Laws[0].Provisions[0] != (jsonProvision{"第四条", "2", "第19号"}) || len(l.Plans) != 1 {
+		t.Errorf("11 = %+v %+v", l.Laws, l.Plans)
+	}
+	if l := read("884"); len(l.Laws) != 0 || len(l.Plans) == 0 {
+		t.Errorf("884 = %+v %+v", l.Laws, l.Plans)
+	}
+}

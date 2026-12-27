@@ -51,7 +51,7 @@ index.html に埋め込んでいる一覧 JSON（キーが `n`, `rq` などの�
 | `project` | 最新シートの 1-2（目的・概要・局・課・実施方法・事業概要 URL・備考など） |
 | `years[]` | 予算年度ごとの推移（`lifecycle.Timeline.Years`）。値は「その予算年度を含む最新のシート」から取り、`sourceSheetYear` がそのシート。古いシートとの差は `revisions[]`（`newBlank` は新しいシートのセルが空欄で 0 と読んだ） |
 | `loops[]` | シートごとの評価・反映と、翌年の当初予算（`lifecycle.Timeline.Loops`）。`closed` が false（翌年のシートがない）なら `nextInitial` などは `null`、判定は `unknown` |
-| `latest` | 最新シートの ①要求〜⑥反映、支出先ブロックの上位（5-2 の支出元 `fromMinistry`・`from` つき）、執行額と支出先の照合 `spending`、一者応札・随意契約などの理由と改善策 `contractReasons`、関連事業、国庫債務負担行為等による契約、金額がすべて 0 の事業の注記 |
+| `latest` | 最新シートの ①要求〜⑥反映、支出先ブロックの上位（5-2 の支出元 `fromMinistry`・`from` つき）、執行額と支出先の照合 `spending`、一者応札・随意契約などの理由と改善策 `contractReasons`、根拠法令 `laws` と関係する計画・通知等 `plans`、関連事業、国庫債務負担行為等による契約、金額がすべて 0 の事業の注記 |
 | `pastParents` | 古いシートにだけ親事業として記載があるもの（シートの年度つき） |
 | `prevLoop`, `signals`, `notes` | 一覧と同じ判定（根拠つき）と兆候、シート間の差の注記 |
 | `splitRelations` | 1-5 に分割先・分割元の記載がある場合だけ。各行の `id` と `kind` はこの事業から見た相手と関係、`recordedId` と `sheetYear` は記載元の事業と年度。逆引きも含む。終了予定・廃止で判定が不明のループに同年度の分割先があれば `loops[].splitNote` に案内が入る |
@@ -61,6 +61,8 @@ index.html に埋め込んでいる一覧 JSON（キーが `n`, `rq` などの�
 `latest.spending` は、FY `actualFY` の執行額と、担当組織から直接支出したブロックの計 `direct`＋国自らが支出する間接経費 `indirect`＝`total` の照合。`unplaced` は、支出元がはっきりしないため `total` に入れていないブロックの計（なければ `null`）。`diff` は `total − executed`、`diffRatio` はその絶対値 ÷ 執行額（小数）。`matchedBy` は執行額と 1% 以内で合った読み方で、`direct`（そのまま）/ `next_tier`（直接支出のブロックを、そこから支出を受けた次のブロックに置き換える。移替えなど）/ `unplaced`（支出元がはっきりしないブロックも足す）/ `next_tier_unplaced`（その両方）、合わなければ空文字列。`state` が `missing`（執行額か直接支出のブロックがない）・`not_computable`（執行額が 0 以下、足すブロックの額か間接経費の金額が未記載）のときは照合せず、金額は `null`。照合のためだけの値で、執行額の代わりにはしない。兆候 `spending_gap` は、`matchedBy` が空で `diffRatio` が閾値（meta.json の `thresholds.spendingGapRatio`）を超える事業に付く。
 
 `latest.contractReasons[]` は、5-1「一者応札・一者応募又は競争性のない随意契約となった理由及び改善策（支出額10億円以上）」の原文 `text` と、同じ文が書かれた契約 `contracts[]`（`block` / `payee` / `summary` / `amount` / `method` / `bidders` / `rate`）。シートに出てくる順で、「-」などダッシュだけの記載は除く。落札率を公表しない理由など、欄名と違う内容の記載も多いが、選り分けない（data-survey §15）。MCP の `get_project` は、契約を記載ごとに先頭 5 件に絞り、全件数を `contractCount` に入れる。
+
+`latest.laws[]` は 1-3 の根拠法令（`name` / `number` / `lawId`）。3 つとも同じ行を 1 つにまとめ、条・項・号を `provisions[]`（`article` / `paragraph` / `item`）に並べる。`lawId` はシートの値のままで、「IDなし」や形式の崩れた値もある。`url` は e-Gov 法令検索へのリンクで、`lawId` が 15 文字の形式どおりのときだけ入り、ほかは空文字列（法令があるかは確かめていない）。`latest.plans[]` は関係する計画・通知等（`name` / `url`）で、`url` はシートの値のまま。複数の URL を並べた値や、途中に空白が入った値もある（data-survey §16）。どちらもシートに出てくる順で、ダッシュだけの記載は除く。MCP の `get_project` は、法令・計画・法令ごとの条項をそれぞれ先頭 30 件に絞り、条項の全件数を `provisionCount` に入れる。
 
 関連事業の `hasPage` は、同じ build でその事業のページを書いたかどうか。
 

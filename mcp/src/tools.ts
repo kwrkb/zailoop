@@ -292,7 +292,7 @@ export async function getProject(cache: Cache, id: string, includeSources = fals
   const { meta, p } = await loadProject(cache, id);
   const omitted: string[] = [];
   const latest = { ...p.latest } as Record<string, unknown>;
-  for (const k of ["payees", "related", "obligations"]) {
+  for (const k of ["payees", "related", "obligations", "plans"]) {
     latest[k] = cap(latest[k] as unknown[] | undefined, `latest.${k}`, omitted);
   }
   // 1 つの記載に契約が 100 件を超えることがある。文は全文のまま、契約だけを絞って件数を添える。
@@ -304,6 +304,11 @@ export async function getProject(cache: Cache, id: string, includeSources = fals
   if (p.latest.contractReasons?.some((r) => r.contracts.length > MAX_REASON_CONTRACTS)) {
     omitted.push(`latest.contractReasons[].contracts: 記載ごとに先頭 ${MAX_REASON_CONTRACTS} 件だけ（全件数は contractCount。残りは詳細ページ）`);
   }
+  latest.laws = cap(p.latest.laws, "latest.laws", omitted).map((l) => ({
+    ...l,
+    provisionCount: l.provisions.length,
+    provisions: cap(l.provisions, `latest.laws[].provisions（${l.name}）`, omitted),
+  }));
   const ev = latest.evaluation as Record<string, unknown> | undefined;
   if (ev) latest.evaluation = { ...ev, outcomes: cap(ev.outcomes as unknown[] | undefined, "latest.evaluation.outcomes", omitted) };
   return {

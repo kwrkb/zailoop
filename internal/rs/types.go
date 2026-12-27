@@ -233,6 +233,22 @@ type Obligation struct {
 	Rate    string // 落札率（％）
 }
 
+// Law は 1-3 の根拠法令 1 行。法令ID は 15 文字の形式が崩れた値や「IDなし」もある。
+type Law struct {
+	Name      string // 法令名
+	Number    string // 法令番号
+	ID        string // 法令ID
+	Article   string // 条
+	Paragraph string // 項
+	Item      string // 号・号の細分
+}
+
+// Plan は 1-3 の関係する計画・通知等 1 行。URL は 1 つの欄に複数並ぶことや、途中に空白が入ることがある。
+type Plan struct {
+	Name string // 計画通知名
+	URL  string // 計画通知等URL
+}
+
 // Related は 1-5「関連事業」の 1 件。関連事業のない事業は空欄 1 行だけを持つので読み飛ばす。
 // ID はレビューシートのない事業（基金シート・セグメントシートなど）を指すことがある。
 type Related struct {
@@ -259,6 +275,8 @@ type Sheet struct {
 	FiscalYear    int // 事業年度（CSV の「事業年度」列）
 	Project       Project
 	Related       []Related    // 1-5、CSV の出現順
+	Laws          []Law        // 1-3 の根拠法令
+	Plans         []Plan       // 1-3 の関係する計画・通知等
 	Budgets       []BudgetYear // 予算年度の昇順
 	Items         []BudgetItem // 2-2、CSV の出現順
 	Indicators    []Indicator  // 3-1、CSV の出現順

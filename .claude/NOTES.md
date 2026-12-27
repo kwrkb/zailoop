@@ -46,7 +46,7 @@
 
 ## 全事業の読み取り（rs.Each）
 
-9 ファイル（1-2, 1-5, 2-1, 2-2, 3-1, 4-1, 5-1, 5-2, 5-4）を `groupReader` で同時に開き、各ファイルの「同一 ID の連続行」を ID 昇順にマージして 1 事業ずつ `Sheet` を組み立てる。ID が昇順でなければ `ErrUnordered`。`LoadSheet` も同じ `builder`/`table` を使う。
+10 ファイル（1-2, 1-3, 1-5, 2-1, 2-2, 3-1, 4-1, 5-1, 5-2, 5-4）を `groupReader` で同時に開き、各ファイルの「同一 ID の連続行」を ID 昇順にマージして 1 事業ずつ `Sheet` を組み立てる。ID が昇順でなければ `ErrUnordered`。`LoadSheet` も同じ `builder`/`table` を使う。
 
 ## データ出典（rs.Source）
 
@@ -73,6 +73,12 @@
 
 - `rs.Contract.Reason` → `lifecycle.Lifecycle.ContractReasons`（`internal/lifecycle/reasons.go`。同じ文を 1 つにまとめ、ダッシュだけの記載を除く）。最新シートだけ。兆候・集計には使わない
 - 注記と契約の書き方は `render/reasons.go`（CLI と HTML で共通）。CLI は記載ごとに契約 3 件、HTML と JSON は全件、MCP は 5 件と `contractCount`
+
+## 根拠法令と計画・通知等（1-3）
+
+- `rs.Sheet.Laws`・`Plans`（`internal/rs/basis.go`。政策・施策の列は読まない）→ `lifecycle.Lifecycle.Laws`・`Plans`（`internal/lifecycle/basis.go`。法令名・番号・ID が同じ行を 1 つにまとめる）。最新シートだけ。兆候・集計には使わない
+- リンクの判定は `render/basis.go`: `LawURL`（15 文字の法令ID だけ e-Gov へ）、`SheetURL`（http(s) の URL 1 つと読める値だけ）。JSON の `laws[].url` も `LawURL`
+- CLI は法令ごとに条・項・号 5 件、HTML と JSON は全件、MCP はどの配列も 30 件と `provisionCount`
 
 ## データの置き場
 

@@ -245,6 +245,23 @@
 </section>
 {{end}}
 
+{{with basisCount .LC}}
+<section class="stage" id="legal-basis"><h2>根拠法令・関係する計画と通知等 <small>{{$.LC.SheetYear}}年度シートの記載どおり {{.}}</small></h2>
+  <p class="sub">{{basisNote}}</p>
+  {{with $.LC.Laws}}<h3>根拠法令</h3>
+  {{if gt (len .) 10}}<details><summary>{{len .}} 件を表示</summary>{{end}}
+  <ul class="basis">{{range .}}<li>{{$url := lawURL .ID}}{{if $url}}<a href="{{$url}}" rel="external">{{or .Name "（法令名の記載なし）"}}</a>{{else}}<span class="raw">{{or .Name "（法令名の記載なし）"}}</span>{{end}}{{with .Number}} <span class="sub">{{.}}</span>{{end}}{{with .ID}} <span class="sub">法令ID {{.}}</span>{{end}}
+    {{if gt (len .Provisions) 5}}<details><summary>条・項・号 {{len .Provisions}} 件</summary>{{end}}{{range .Provisions}}<div class="sub">{{provision .}}</div>{{end}}{{if gt (len .Provisions) 5}}</details>{{end}}</li>
+  {{end}}</ul>
+  {{if gt (len .) 10}}</details>{{end}}{{end}}
+  {{with $.LC.Plans}}<h3>関係する計画・通知等</h3>
+  {{if gt (len .) 10}}<details><summary>{{len .}} 件を表示</summary>{{end}}
+  <ul class="basis">{{range .}}<li><span class="raw">{{or .Name "（計画・通知名の記載なし）"}}</span>{{if .URL}}<br>{{$url := sheetLink .URL}}{{if $url}}<a class="sub" href="{{$url}}" rel="external">{{.URL}}</a>{{else}}<span class="sub raw">{{.URL}}</span>{{end}}{{end}}</li>
+  {{end}}</ul>
+  {{if gt (len .) 10}}</details>{{end}}{{end}}
+</section>
+{{end}}
+
 {{if .LC.Notes}}
 <section class="stage notes"><h2>注意</h2><ul>{{range .LC.Notes}}<li>{{.}}</li>{{end}}</ul></section>
 {{end}}

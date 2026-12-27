@@ -63,6 +63,7 @@ div.loop .loop-main { font-size:1.05rem; } div.loop .loop-full { font-size:0.8re
 div.loop .loop-sub { font-size:0.9rem; }
 table.obligations thead th, table.obligations td.num { white-space:nowrap; } table.obligations th.num { text-align:right; }
 .reason { margin:12px 0; padding-top:8px; border-top:1px solid var(--line); } .reason > p { margin:0 0 4px; white-space:pre-wrap; }
+.basis { padding-left:1.2em; overflow-wrap:anywhere; } .basis li { margin:6px 0; } .basis .raw { white-space:pre-wrap; }
 
 /* 詳細: 要点と兆候 */
 .detail .hero { margin-bottom:8px; }
