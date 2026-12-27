@@ -4,9 +4,10 @@
 
 import { createMcpHandler } from "agents/mcp/server";
 import { Cache, type Store } from "./data.ts";
+import { type Limiters, overLimit } from "./limit.ts";
 import { createServer } from "./server.ts";
 
-interface Env {
+interface Env extends Limiters {
   ASSETS: Fetcher;
 }
 
@@ -30,6 +31,8 @@ export default {
     if (url.pathname !== "/mcp") {
       return new Response("Not found. MCP endpoint: /mcp\n", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
     }
+    const limited = await overLimit(request, env);
+    if (limited) return limited;
     cache ??= new Cache(assetStore(env));
     const c = cache;
     return createMcpHandler(() => createServer(c))(request, env, ctx);
