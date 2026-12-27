@@ -17,7 +17,7 @@ func TestLegalBasis(t *testing.T) {
 	other.ID = "IDなし" // 法令ID の記載が違えば、同じ名前でもまとめない
 	lc := Build(&rs.Sheet{FiscalYear: 2026, Project: rs.Project{ID: "1"},
 		Laws:  []rs.Law{with(a, "第四条", "1", "-"), other, {Name: "－", Article: "―"}, with(a, "第五条", "", "")},
-		Plans: []rs.Plan{{Name: "-", URL: "ー"}, {Name: "計画", URL: "-"}}}, Options{})
+		Plans: []rs.Plan{{Name: "-", URL: "ー"}, {Name: "\u00ad"}, {Name: "─"}, {Name: "計画", URL: "-"}}}, Options{})
 	want := []LegalBasis{
 		{Name: a.Name, Number: a.Number, ID: a.ID, Provisions: []Provision{{"第四条", "1", ""}, {"第五条", "", ""}}},
 		{Name: a.Name, Number: a.Number, ID: "IDなし"},

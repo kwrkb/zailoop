@@ -475,7 +475,7 @@ func Clean(s string) string {
 	}
 	for _, r := range s {
 		switch r {
-		case '-', 'ー', '－', 'ｰ', '―', '‐', '−', '—', '–', ' ', '　':
+		case '-', 'ー', '－', 'ｰ', '―', '‐', '−', '—', '–', '─', '\u00ad', ' ', '　': // U+00AD は表示されないソフトハイフン
 		default:
 			return s
 		}
