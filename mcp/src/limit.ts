@@ -27,17 +27,26 @@ export function clientKey(ip: string): string {
   return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
 }
 
-/** 本文が JSON の配列（JSON-RPC のバッチ）か。最初の文字だけを見る。元の request は読まずに残す。 */
-async function isBatch(request: Request): Promise<boolean> {
+/** 本文の先頭の空白として読む量の上限（バイト）。SDK が本文の大きさを確かめる前に、空白だけを延々と読まないため。 */
+const MAX_LEADING_SPACE = 1024;
+
+/**
+ * 本文が 1 件の呼び出しでないか。配列（JSON-RPC のバッチ）か、先頭の空白が長すぎれば true。
+ * 最初の文字までしか見ず、元の request は読まずに残す。
+ */
+async function isNotSingle(request: Request): Promise<boolean> {
   const reader = request.clone().body?.getReader();
   if (!reader) return false;
   const decoder = new TextDecoder(); // 先頭の BOM は取り除かれる
+  let read = 0;
   try {
     for (;;) {
       const { done, value } = await reader.read();
       const text = decoder.decode(value, { stream: !done }).trimStart();
       if (text) return text.startsWith("[");
       if (done) return false;
+      read += value.byteLength;
+      if (read > MAX_LEADING_SPACE) return true;
     }
   } finally {
     // 待たない: clone の片方の cancel は、もう片方を読み終えるまで解決しない
@@ -60,6 +69,6 @@ export async function overLimit(request: Request, env: Limiters): Promise<Respon
     });
   }
   // バッチは MCP の 2025-06-18 版で廃止された。通すと 1 回分の回数で多数の検索ができてしまう
-  if (await isBatch(request)) return refuse(400, -32600, "JSON-RPC のバッチには対応していません。1 件ずつ送ってください。");
+  if (await isNotSingle(request)) return refuse(400, -32600, "JSON-RPC のバッチには対応していません。1 件ずつ送ってください。");
   return null;
 }

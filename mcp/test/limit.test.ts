@@ -36,12 +36,13 @@ function setup(perClient: number, total: number) {
     },
   };
   const one = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_project", arguments: { id: "884" } } });
-  const send = (ip: string, path = "/mcp", body = one) =>
+  const send = (ip: string, path = "/mcp", body: BodyInit = one) =>
     worker.fetch(
       new Request(`http://localhost${path}`, {
         method: "POST",
         headers: { host: "localhost", "cf-connecting-ip": ip, "content-type": "application/json", accept: "application/json, text/event-stream" },
         body,
+        ...(body instanceof ReadableStream ? { duplex: "half" } : {}),
       }),
       env as any,
       { waitUntil() {}, passThroughOnException() {} } as any,
@@ -75,6 +76,21 @@ test("a JSON-RPC batch is refused before any data is read, but counted", async (
   assert.equal(reads.length, 0);
   assert.equal(env.TOTAL_LIMIT.counts.get("total"), batches.length);
   assert.equal((await send("192.0.2.1", "/mcp", ` ${one}`)).status, 200);
+});
+
+test("a body padded with endless leading space is refused without reading it through", async () => {
+  const { reads, send } = setup(100, 100);
+  const chunk = new TextEncoder().encode(" ".repeat(512));
+  let pulled = 0;
+  const endless = new ReadableStream({
+    pull(c) {
+      if (++pulled > 1000) return c.error(new Error("read too far"));
+      c.enqueue(chunk);
+    },
+  });
+  assert.equal((await send("192.0.2.1", "/mcp", endless)).status, 400);
+  assert.ok(pulled < 20, `${pulled} chunks`);
+  assert.equal(reads.length, 0);
 });
 
 test("IPv6 clients are counted by their /64 prefix, IPv4 by address", async () => {
