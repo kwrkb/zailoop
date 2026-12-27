@@ -35,17 +35,18 @@ export function th(label: string, meta: Meta, term = "", cls = ""): HTMLElement 
   return h("th", cls ? { class: cls } : {}, t ? h("a", { class: "term", href: `terms.html#${t.id}`, title: t.desc }, label) : label);
 }
 
-/** 事業名・予算事業ID の検索欄（URL の q）。一覧と横断ビューで共通。
+/** 検索欄。既定は事業名・予算事業ID（URL の q）で、一覧と横断ビューで共通。name は描き直した後にフォーカスを戻す目印。
  * IME の変換中に描き直すと欄が作り直されて変換が切れるので、確定（compositionend）まで待つ。
  * 確定の後にも input が来るブラウザがあり、そのときは欄がもう作り直されているので何もしない */
-export function searchInput(q: string, onSearch: (v: string) => void): HTMLElement {
+export function searchInput(q: string, onSearch: (v: string) => void, name = "q", label = "事業名 または 予算事業ID"): HTMLElement {
   const search = (el: HTMLInputElement) => {
     if (el.isConnected && el.value !== q) onSearch(el.value);
   };
   return h("input", {
     type: "search",
-    placeholder: "事業名 または 予算事業ID",
-    "aria-label": "事業名 または 予算事業ID で絞り込む",
+    name,
+    placeholder: label,
+    "aria-label": `${label} で絞り込む`,
     value: q,
     oninput: (e) => {
       if (!(e as InputEvent).isComposing) search(e.target as HTMLInputElement);

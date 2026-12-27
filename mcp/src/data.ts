@@ -72,6 +72,8 @@ export interface SearchRow {
   bureau: string;
   purpose: string;
   summary: string;
+  /** 根拠法令の記載。この欄が入る前の JSON にはない */
+  laws?: { name: string; lawId: string }[];
 }
 
 export interface Search extends Head {

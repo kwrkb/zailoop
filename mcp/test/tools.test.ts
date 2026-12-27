@@ -236,3 +236,39 @@ test("get_project returns the recorded legal basis, caps long lists and tolerate
   const old = await getProject(new Cache(store(undefined, undefined)), "884");
   assert.deepEqual([old.latest.laws, old.latest.plans, old.omitted], [[], [], []]);
 });
+
+test("search by law matches an id exactly and a name partially, alone or with other conditions", async () => {
+  const base = fileStore(FIXTURE);
+  const laws: Record<string, { name: string; lawId: string }[]> = {
+    "884": [{ name: "雇用保険法", lawId: "349AC0000000116" }, { name: "別の法律", lawId: "" }],
+    "11": [{ name: "雇用保険法施行規則", lawId: "IDなし" }],
+  };
+  const c = new Cache({ async get<T>(path: string) {
+    const v = await base.get<any>(path);
+    if (path === "search.json") for (const r of v.rows) r.laws = laws[r.id] ?? [];
+    return v as T;
+  } });
+  const byId = await searchProjects(c, { law: "３４９ac0000000116" });
+  assertProvenance(byId);
+  assert.deepEqual(byId.results.map((h) => h.id), ["884"]);
+  assert.deepEqual(byId.results[0].matchedLaws, [laws["884"][0]]);
+  assert.deepEqual([byId.query, byId.law, byId.terms], [null, "３４９ac0000000116", []]);
+  assert.deepEqual((await searchProjects(c, { law: "雇用保険法" })).results.map((h) => h.id), ["11", "884"]);
+  assert.deepEqual((await searchProjects(c, { law: "雇用保険法", query: "法教育" })).results.map((h) => h.id), ["884"]);
+  assert.equal((await searchProjects(c, { law: "349AC" })).total, 0);
+  const plain = await searchProjects(c, { query: "法教育" });
+  assert.deepEqual([plain.law, plain.results[0].matchedLaws], [null, []]);
+});
+
+test("search by law works on the exported data and refuses missing conditions or old data", async () => {
+  assert.deepEqual((await searchProjects(cache(), { law: "503AC0000000036" })).results.map((h) => h.id), ["11"]);
+  await assert.rejects(searchProjects(cache(), {}), NotFoundError);
+  const base = fileStore(FIXTURE);
+  const old = new Cache({ async get<T>(path: string) {
+    const v = await base.get<any>(path);
+    if (path === "search.json") for (const r of v.rows) delete r.laws;
+    return v as T;
+  } });
+  await assert.rejects(searchProjects(old, { law: "雇用保険法" }), NotFoundError);
+  assert.ok((await searchProjects(old, { query: "法教育" })).total > 0);
+});

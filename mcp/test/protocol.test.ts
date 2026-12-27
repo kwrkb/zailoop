@@ -126,6 +126,8 @@ test("invalid input, unknown id and out-of-range limit are errors", async () => 
     ["get_project", { id: "../meta" }],
     ["get_lifecycle", { id: "1".repeat(11) }],
     ["search_projects", { query: "" }],
+    ["search_projects", {}],
+    ["search_projects", { law: "" }],
     ["search_projects", { query: "法教育", limit: 21 }],
     ["search_projects", { query: "法教育", signal: "invalid" }],
     ["search_projects", { query: "法教育", verdict: "invalid" }],

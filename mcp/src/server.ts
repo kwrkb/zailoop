@@ -60,9 +60,10 @@ export async function createServer(cache: Cache): Promise<McpServer> {
     {
       title: "予算事業を探す",
       description:
-        "予算事業を語で探す。事業名・府省庁・局・事業の目的・概要の文字列一致で、空白で区切った語をすべて含む事業を返す（例: 「医療DX」「法教育」「デジタル庁 システム」）。matches は一致した欄ごとの原文抜粋と正規化した一致語。結果には執行が確定した最新の予算年度の当初・現額・執行・執行率・不用と兆候が入る。結果の id を get_project / get_lifecycle に渡す。全件の集計や合算はしない。",
+        "予算事業を語で探す。事業名・府省庁・局・事業の目的・概要の文字列一致で、空白で区切った語をすべて含む事業を返す（例: 「医療DX」「法教育」「デジタル庁 システム」）。根拠法令で探すときは law を使う（query は根拠法令の欄を見ない）。matches は一致した欄ごとの原文抜粋と正規化した一致語。結果には執行が確定した最新の予算年度の当初・現額・執行・執行率・不用と兆候が入る。結果の id を get_project / get_lifecycle に渡す。全件の集計や合算はしない。",
       inputSchema: z.object({
-        query: z.string().trim().min(1).max(100).describe("探す語。空白で区切ると AND（最大 5 語）"),
+        query: z.string().trim().min(1).max(100).optional().describe("探す語。空白で区切ると AND（最大 5 語）。law を指定するなら省略できる"),
+        law: z.string().trim().min(1).max(100).optional().describe("最新シートに書かれた根拠法令で絞る。法令名の部分一致か、15 文字の法令ID の完全一致（例: 雇用保険法、349AC0000000116）"),
         ministry: z.string().trim().min(1).max(40).optional().describe("府省庁で絞る（部分一致。例: 厚生労働省）"),
         signal: z.string().trim().min(1).max(64).optional().describe("兆候のコードで絞る（例: low_execution）"),
         verdict: z.string().trim().min(1).max(64).optional().describe("各事業の prevLoop の判定コードで絞る（例: needs_review）。同じ年度を比べるときは loopSheetYear も指定する"),

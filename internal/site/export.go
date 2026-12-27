@@ -6,7 +6,7 @@ package site
 //
 //	out/data/v1/meta.json       付帯情報（出典・注記・コードの定義・閾値）
 //	out/data/v1/index.json      全事業の一覧（最新シート基準）
-//	out/data/v1/search.json     全文検索用（事業名・局・目的・概要）
+//	out/data/v1/search.json     全文検索用（事業名・局・目的・概要・根拠法令）
 //	out/data/v1/p/<ID>.json     事業ごとの詳細
 
 import (
@@ -138,6 +138,13 @@ type jsonSearchRow struct {
 	Bureau   string   `json:"bureau"`
 	Purpose  string   `json:"purpose"`
 	Summary  string   `json:"summary"`
+	// 根拠法令の記載（latest.laws と同じ値。条・項・号と URL は除く）
+	Laws []jsonSearchLaw `json:"laws"`
+}
+
+type jsonSearchLaw struct {
+	Name  string `json:"name"`
+	LawID string `json:"lawId"`
 }
 
 type jsonSearch struct {
@@ -571,7 +578,11 @@ func (e *jsonExporter) add(tl *lifecycle.Timeline, sm lifecycle.Summary) error {
 		names = append(names, tl.Names[i].Name)
 	}
 	pr := tl.Latest.Project
-	e.search = append(e.search, jsonSearchRow{ID: tl.ID, Names: names, Ministry: pr.Ministry, Bureau: pr.Bureau, Purpose: pr.Purpose, Summary: pr.Summary})
+	laws := []jsonSearchLaw{}
+	for _, l := range tl.Latest.Laws {
+		laws = append(laws, jsonSearchLaw{Name: l.Name, LawID: l.ID})
+	}
+	e.search = append(e.search, jsonSearchRow{ID: tl.ID, Names: names, Ministry: pr.Ministry, Bureau: pr.Bureau, Purpose: pr.Purpose, Summary: pr.Summary, Laws: laws})
 	for _, y := range tl.SheetYears {
 		e.sheetYears[y] = true
 	}

@@ -62,6 +62,7 @@
         nextReflection: nextRefl > 0 ? meta.reflections[nextRefl - 1] ?? "" : ""
       })),
       renamed: r.rn ?? false,
+      laws: r.lw ?? [],
       sheetYear: r.sy ?? meta.sheetYear,
       actualYear: (r.sy ?? meta.sheetYear) - 1
     };
@@ -130,12 +131,26 @@
     }
     return out;
   }
+  function lawIdOf(q) {
+    const id = q.normalize("NFKC").trim().toUpperCase();
+    return /^[0-9]{3}[0-9A-Z]{12}$/.test(id) ? id : "";
+  }
+  function matchLaws(laws, q) {
+    const id = lawIdOf(q);
+    const name = normalize(q);
+    const out = /* @__PURE__ */ new Set();
+    laws.forEach(([n2, i], k) => {
+      if (id ? i === id : name !== "" && normalize(n2).includes(name)) out.add(k);
+    });
+    return out;
+  }
   function applyFilter(rows, f) {
     const q = f.q ? normalize(f.q) : "";
     const sigs = f.signals ?? [];
     return rows.filter((r) => {
       if (f.ministry && r.ministry !== f.ministry) return false;
       if (f.category && r.category !== f.category) return false;
+      if (f.laws && !r.laws.some((i) => f.laws.has(i))) return false;
       if (q && r.id !== q && !normalize(r.name).includes(q)) return false;
       if (sigs.length > 0) {
         const has = sigs.map((c) => r.signalCodes.includes(c));
@@ -360,14 +375,15 @@
     const t = term ? meta.terms.find((x) => x.name === term) : void 0;
     return h("th", cls ? { class: cls } : {}, t ? h("a", { class: "term", href: `terms.html#${t.id}`, title: t.desc }, label) : label);
   }
-  function searchInput(q, onSearch) {
+  function searchInput(q, onSearch, name = "q", label = "\u4E8B\u696D\u540D \u307E\u305F\u306F \u4E88\u7B97\u4E8B\u696DID") {
     const search = (el) => {
       if (el.isConnected && el.value !== q) onSearch(el.value);
     };
     return h("input", {
       type: "search",
-      placeholder: "\u4E8B\u696D\u540D \u307E\u305F\u306F \u4E88\u7B97\u4E8B\u696DID",
-      "aria-label": "\u4E8B\u696D\u540D \u307E\u305F\u306F \u4E88\u7B97\u4E8B\u696DID \u3067\u7D5E\u308A\u8FBC\u3080",
+      name,
+      placeholder: label,
+      "aria-label": `${label} \u3067\u7D5E\u308A\u8FBC\u3080`,
       value: q,
       oninput: (e) => {
         if (!e.isComposing) search(e.target);
@@ -629,6 +645,15 @@
     );
   }
 
+  // src/laws.ts
+  function lawNote(laws, q) {
+    const id = lawIdOf(q);
+    if (!id) return "\u5404\u4E8B\u696D\u306E\u6700\u65B0\u30B7\u30FC\u30C8\u306E\u6839\u62E0\u6CD5\u4EE4\u306E\u6B04\u306B\u3001\u3053\u306E\u8A9E\u3092\u542B\u3080\u6CD5\u4EE4\u540D\u304C\u66F8\u304B\u308C\u305F\u4E8B\u696D\u3067\u3059\u3002\u7565\u79F0\u3084\u66F8\u304D\u65B9\u306E\u9055\u3044\u306F\u88DC\u3044\u307E\u305B\u3093\u3002";
+    const names = laws.filter(([n2, i]) => i === id && n2).map(([n2]) => n2);
+    const name = names.sort((a, b) => a.length - b.length)[0];
+    return `\u5404\u4E8B\u696D\u306E\u6700\u65B0\u30B7\u30FC\u30C8\u306E\u6839\u62E0\u6CD5\u4EE4\u306E\u6B04\u306B\u3001\u6CD5\u4EE4ID ${id}${name ? `\uFF08${name}\uFF09` : ""}\u304C\u66F8\u304B\u308C\u305F\u4E8B\u696D\u3067\u3059\u3002\u6CD5\u4EE4ID \u306E\u8A18\u8F09\u304C\u306A\u3044\u30FB\u5F62\u5F0F\u306E\u5D29\u308C\u305F\u4E8B\u696D\u306F\u542B\u307E\u308C\u306A\u3044\u306E\u3067\u3001\u6CD5\u4EE4\u540D\u3067\u3082\u63A2\u3057\u3066\u304F\u3060\u3055\u3044\u3002`;
+  }
+
   // src/views/overview.ts
   var TOP = 10;
   function renderOverview(rows, meta, params, update) {
@@ -691,6 +716,7 @@
     const q = params.get("q") ?? "";
     const m = params.get("m") ?? "";
     const c = params.get("c") ?? "";
+    const law = params.get("law") ?? "";
     const sort = parseSort(params.get("sort"));
     const shown = Number(params.get("n") ?? PAGE) || PAGE;
     const showAll = params.get("cols") === "all";
@@ -703,11 +729,12 @@
       p.delete("n");
       update(p);
     };
-    const filtered = sortRows(applyFilter(rows, { q, ministry: m, category: c }), sort.key, sort.dir);
+    const filtered = sortRows(applyFilter(rows, { q, ministry: m, category: c, laws: law ? matchLaws(meta.laws, law) : void 0 }), sort.key, sort.dir);
     const controls = h(
       "div",
       { class: "controls" },
       searchInput(q, (v) => set("q", v)),
+      searchInput(law, (v) => set("law", v), "law", "\u6839\u62E0\u6CD5\u4EE4\uFF08\u6CD5\u4EE4\u540D \u307E\u305F\u306F \u6CD5\u4EE4ID\uFF09"),
       select("m", ministryOptions(rows, meta), m, (v) => set("m", v)),
       select("c", [{ value: "", label: "\u4E8B\u696D\u533A\u5206: \u3059\u3079\u3066" }, ...meta.categories.map((x) => ({ value: x, label: x }))], c, (v) => set("c", v)),
       select("sort", sortOptions(), `${sort.key}:${sort.dir}`, (v) => set("sort", v)),
@@ -733,9 +760,10 @@
     );
     root.replaceChildren(
       renderOverview(rows, meta, params, update),
-      h("h2", {}, "\u4E00\u89A7", h("small", { class: "muted" }, ` FY${meta.actualYear} \u3092\u8EF8\u306B\u3057\u305F\u91D1\u984D\u3002\u898B\u51FA\u3057\u306E\u70B9\u7DDA\u306F\u7528\u8A9E\u306E\u8AAC\u660E\u3078\u306E\u30EA\u30F3\u30AF`)),
+      h("h2", { id: "list-h" }, "\u4E00\u89A7", h("small", { class: "muted" }, ` FY${meta.actualYear} \u3092\u8EF8\u306B\u3057\u305F\u91D1\u984D\u3002\u898B\u51FA\u3057\u306E\u70B9\u7DDA\u306F\u7528\u8A9E\u306E\u8AAC\u660E\u3078\u306E\u30EA\u30F3\u30AF`)),
       controls,
       summaryLineWithStale(filtered.length, rows.length, filtered, meta),
+      ...law ? [h("p", { class: "muted" }, lawNote(meta.laws, law))] : [],
       scroll(
         "table",
         { class: "rows" },
@@ -1039,15 +1067,15 @@
       (e) => {
         const t = e.target;
         if (t.type === "search") {
-          focusedName = "search";
+          focusedName = t.name;
           focusedPos = t.selectionStart ?? t.value.length;
         }
       },
       true
     );
     function restoreFocus(el) {
-      if (focusedName !== "search") return;
-      const input = el.querySelector('input[type="search"]');
+      if (focusedName === null) return;
+      const input = [...el.querySelectorAll('input[type="search"]')].find((x) => x.name === focusedName);
       if (input) {
         input.focus();
         input.setSelectionRange(focusedPos, focusedPos);
@@ -1058,7 +1086,7 @@
     entrySearch?.addEventListener("submit", (e) => e.preventDefault());
     const toList = (t) => {
       if (t.value === "") return;
-      focusedName = "search";
+      focusedName = "q";
       focusedPos = t.value.length;
       history.pushState(null, "", buildHash("list", new URLSearchParams({ q: t.value })));
       t.value = "";
@@ -1072,6 +1100,7 @@
     window.addEventListener("hashchange", render);
     window.addEventListener("popstate", render);
     render();
+    if (parseHash(location.hash).params.has("law")) document.getElementById("list-h")?.scrollIntoView();
   }
   main();
 })();

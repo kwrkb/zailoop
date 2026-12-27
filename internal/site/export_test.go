@@ -7,6 +7,7 @@ import (
 	"html"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -489,5 +490,49 @@ func TestBuildJSONLegalBasis(t *testing.T) {
 	}
 	if l := read("884"); len(l.Laws) != 0 || len(l.Plans) == 0 {
 		t.Errorf("884 = %+v %+v", l.Laws, l.Plans)
+	}
+}
+
+// 検索用の根拠法令: 一覧の JSON は名前と形式どおりの ID の組を番号で参照し、search.json はシートの値のまま持つ。
+func TestBuildLawSearchData(t *testing.T) {
+	sheet := func(id string, laws ...rs.Law) []*rs.Sheet {
+		return []*rs.Sheet{{FiscalYear: 2026, Project: rs.Project{ID: id, Name: "x"}, Laws: laws}}
+	}
+	a := rs.Law{Name: "甲法", Number: "令和三年法律第一号", ID: "503AC0000000001", Article: "第一条"}
+	a2, renumbered, noID := a, a, a
+	a2.Article, renumbered.Number, noID.ID = "第二条", "", "IDなし"
+	out, root := t.TempDir(), t.TempDir()
+	if _, err := BuildMulti(multiSheetSource{sheet("1", a, a2, renumbered, noID), sheet("2", a), sheet("3")}, out, Options{JSONRoot: root}); err != nil {
+		t.Fatal(err)
+	}
+	index, err := os.ReadFile(filepath.Join(out, "index.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, raw, _ := strings.Cut(string(index), `<script id="zailoop-data" type="application/json">`)
+	raw, _, _ = strings.Cut(raw, "</script>")
+	var p Payload
+	if err := json.Unmarshal([]byte(raw), &p); err != nil {
+		t.Fatal(err)
+	}
+	if want := []LawRef{{"甲法", a.ID}, {"甲法", ""}}; !slices.Equal(p.Meta.Laws, want) || !strings.Contains(raw, `"laws":[["甲法","503AC0000000001"],["甲法",""]]`) {
+		t.Errorf("meta.laws = %+v", p.Meta.Laws)
+	}
+	for i, want := range [][]int{{0, 1}, {0}, nil} {
+		if !slices.Equal(p.Rows[i].Laws, want) {
+			t.Errorf("rows[%d].lw = %v, want %v", i, p.Rows[i].Laws, want)
+		}
+	}
+	var search jsonSearch
+	readJSON(t, filepath.Join(root, jsonDir, "search.json"), &search)
+	if want := []jsonSearchLaw{{"甲法", a.ID}, {"甲法", a.ID}, {"甲法", "IDなし"}}; !slices.Equal(search.Rows[0].Laws, want) {
+		t.Errorf("search laws = %+v", search.Rows[0].Laws)
+	}
+	if search.Rows[2].Laws == nil {
+		t.Error("記載がないときは null でなく空の配列にする")
+	}
+	page, _ := os.ReadFile(filepath.Join(out, "p", "1.html"))
+	if n := strings.Count(string(page), `href="../index.html#list?law=503AC0000000001"`); n != 2 {
+		t.Errorf("一覧へのリンク = %d, want 2（形式どおりの ID だけ）", n)
 	}
 }

@@ -1,6 +1,7 @@
 import type { Meta, Row } from "../data.ts";
 import { h } from "../dom.ts";
-import { applyFilter, parseSort, sortRows } from "../filter.ts";
+import { lawNote } from "../laws.ts";
+import { applyFilter, matchLaws, parseSort, sortRows } from "../filter.ts";
 import { visibleColumns } from "../columns.ts";
 import { renderOverview } from "./overview.ts";
 import { PAGE, amountCell, amountHead, badges, detailToggle, loopCell, ministryOptions, nameCell, paged, searchInput, select, sortOptions, scroll, summaryLineWithStale, th } from "./common.ts";
@@ -9,6 +10,7 @@ export function renderList(root: HTMLElement, rows: Row[], meta: Meta, params: U
   const q = params.get("q") ?? "";
   const m = params.get("m") ?? "";
   const c = params.get("c") ?? "";
+  const law = params.get("law") ?? "";
   const sort = parseSort(params.get("sort"));
   const shown = Number(params.get("n") ?? PAGE) || PAGE;
   const showAll = params.get("cols") === "all";
@@ -22,12 +24,13 @@ export function renderList(root: HTMLElement, rows: Row[], meta: Meta, params: U
     update(p);
   };
 
-  const filtered = sortRows(applyFilter(rows, { q, ministry: m, category: c }), sort.key, sort.dir);
+  const filtered = sortRows(applyFilter(rows, { q, ministry: m, category: c, laws: law ? matchLaws(meta.laws, law) : undefined }), sort.key, sort.dir);
 
   const controls = h(
     "div",
     { class: "controls" },
     searchInput(q, (v) => set("q", v)),
+    searchInput(law, (v) => set("law", v), "law", "根拠法令（法令名 または 法令ID）"),
     select("m", ministryOptions(rows, meta), m, (v) => set("m", v)),
     select("c", [{ value: "", label: "事業区分: すべて" }, ...meta.categories.map((x) => ({ value: x, label: x }))], c, (v) => set("c", v)),
     select("sort", sortOptions(), `${sort.key}:${sort.dir}`, (v) => set("sort", v)),
@@ -56,9 +59,10 @@ export function renderList(root: HTMLElement, rows: Row[], meta: Meta, params: U
 
   root.replaceChildren(
     renderOverview(rows, meta, params, update),
-    h("h2", {}, "一覧", h("small", { class: "muted" }, ` FY${meta.actualYear} を軸にした金額。見出しの点線は用語の説明へのリンク`)),
+    h("h2", { id: "list-h" }, "一覧", h("small", { class: "muted" }, ` FY${meta.actualYear} を軸にした金額。見出しの点線は用語の説明へのリンク`)),
     controls,
     summaryLineWithStale(filtered.length, rows.length, filtered, meta),
+    ...(law ? [h("p", { class: "muted" }, lawNote(meta.laws, law))] : []),
     scroll(
       "table",
       { class: "rows" },

@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"io"
 	"math"
+	"slices"
 	"sort"
 
 	"github.com/kwrkb/zailoop/internal/lifecycle"
@@ -43,6 +44,7 @@ type Row struct {
 	Verdict    int        `json:"lv,omitempty"` // LoopVerdict（0 不明 1 対象外 2 整合 3 反映要確認）
 	PastLoops  []PastLoop `json:"pl,omitempty"` // PrevLoop より前の閉じたループ（#loops で年度の組を切り替えて見る）
 	Renamed    bool       `json:"rn,omitempty"` // 事業名が年度間で変わった
+	Laws       []int      `json:"lw,omitempty"` // 根拠法令（Meta.Laws の添字）
 	SheetYear  int        `json:"sy,omitempty"` // この行の最新シートの事業年度（Meta.SheetYear と違うときだけ）。実績は sy−1 年度
 }
 
@@ -72,6 +74,19 @@ type SignalMeta struct {
 	Count       int    `json:"count"`
 }
 
+// LawRef は根拠法令の記載 1 種類。JSON では [法令名, 法令ID] の配列にする（1,500 種類ほどあるので、キー名を繰り返さない）。
+// 法令ID は形式どおりのものだけを入れ、ほかは空にする。
+type LawRef struct{ Name, ID string }
+
+func (l LawRef) MarshalJSON() ([]byte, error) { return json.Marshal([2]string{l.Name, l.ID}) }
+
+func (l *LawRef) UnmarshalJSON(b []byte) error {
+	var v [2]string
+	err := json.Unmarshal(b, &v)
+	l.Name, l.ID = v[0], v[1]
+	return err
+}
+
 // Meta は一覧 JSON の付帯情報。
 type Meta struct {
 	SheetYear   int                  `json:"sheetYear"`
@@ -80,6 +95,7 @@ type Meta struct {
 	Ministries  []string             `json:"ministries"`
 	Categories  []string             `json:"categories"`
 	Reflections []string             `json:"reflections"`
+	Laws        []LawRef             `json:"laws"` // 根拠法令の記載（法令名と法令ID の組）。検索用
 	Signals     []SignalMeta         `json:"signals"`
 	Thresholds  lifecycle.Thresholds `json:"thresholds"`
 	SheetYears  []int                `json:"sheetYears"` // 結合したシートの事業年度
@@ -103,6 +119,8 @@ type indexBuilder struct {
 	ministries  dict
 	categories  dict
 	reflections dict
+	laws        []LawRef
+	lawIndex    map[LawRef]int
 	rows        []Row
 	counts      map[lifecycle.Signal]int
 	reasons     map[string]string // 反映要確認の事業の、前年シートに書かれた当年度要求の主な増減理由（入口のカード用。JSON には入れない）
@@ -126,7 +144,7 @@ func (d *dict) get(s string) int {
 }
 
 func newIndexBuilder(sheetYear int) *indexBuilder {
-	b := &indexBuilder{sheetYear: sheetYear, counts: map[lifecycle.Signal]int{}, sheetYears: map[int]bool{}, reasons: map[string]string{}}
+	b := &indexBuilder{sheetYear: sheetYear, counts: map[lifecycle.Signal]int{}, sheetYears: map[int]bool{}, lawIndex: map[LawRef]int{}, reasons: map[string]string{}}
 	for y := sheetYear - 3; y <= sheetYear; y++ {
 		b.years = append(b.years, y)
 	}
@@ -159,6 +177,24 @@ func (b *indexBuilder) add(sm lifecycle.Summary) {
 			pl.NextReflection = b.reflections.get(lp.NextReflection) + 1
 		}
 		r.PastLoops = append(r.PastLoops, pl)
+	}
+	for _, l := range sm.Laws {
+		ref := LawRef{Name: l.Name}
+		if render.LawURL(l.ID) != "" {
+			ref.ID = l.ID
+		}
+		if ref == (LawRef{}) {
+			continue
+		}
+		i, ok := b.lawIndex[ref]
+		if !ok {
+			i = len(b.laws)
+			b.lawIndex[ref] = i
+			b.laws = append(b.laws, ref)
+		}
+		if !slices.Contains(r.Laws, i) { // 法令番号だけが違う記載は同じ組になる
+			r.Laws = append(r.Laws, i)
+		}
 	}
 	r.Renamed = sm.Renamed
 	if sm.SheetYear != 0 && sm.SheetYear != b.sheetYear {
@@ -217,7 +253,7 @@ func (b *indexBuilder) payload(sheetYear, actualYear int, th lifecycle.Threshold
 		Meta: Meta{
 			SheetYear: sheetYear, ActualYear: actualYear, Years: b.years, SheetYears: sheetYears,
 			Ministries: nonNil(b.ministries.list), Categories: nonNil(b.categories.list), Reflections: nonNil(b.reflections.list),
-			Signals: sigs, Thresholds: th, Count: len(b.rows), Attribution: render.Attribution, Generated: generated,
+			Laws: append([]LawRef{}, b.laws...), Signals: sigs, Thresholds: th, Count: len(b.rows), Attribution: render.Attribution, Generated: generated,
 			Terms: Terms,
 		},
 		Rows: b.rows,
