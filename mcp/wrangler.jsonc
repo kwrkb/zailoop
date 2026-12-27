@@ -15,5 +15,12 @@
   },
   // 有料プランの CPU 時間は従量課金で既定の上限は 30 秒。実測の最大（初回検索 261ms）の約 4 倍で止める（VISION 15）
   "limits": { "cpu_ms": 1000 },
+  // 呼び出し回数の上限（src/limit.ts）。Cloudflare の拠点ごとの概数で、period は 10 か 60 秒だけ。
+  // LLM のサービス経由では多くの利用者が同じ IP に見えうるので、接続元ごとの上限は 1 人分より大きく取る。
+  // namespace_id はアカウント内で重ならない整数（同じ値の Worker とは回数を共有してしまう）
+  "ratelimits": [
+    { "name": "CLIENT_LIMIT", "namespace_id": "291501", "simple": { "limit": 120, "period": 60 } },
+    { "name": "TOTAL_LIMIT", "namespace_id": "291502", "simple": { "limit": 600, "period": 60 } }
+  ],
   "observability": { "enabled": true }
 }
