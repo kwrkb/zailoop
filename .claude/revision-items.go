@@ -11,6 +11,7 @@
 //   - acct: 改訂のあった予算年度の 2-1 会計別の行。旧シートと新シートを会計区分・会計・勘定で並べる
 //   - item: 同じ予算年度の 2-2 を予算種別・会計・組織・項・目で足し、旧と新を並べる。既定は額が違う行だけ（-all で全部）
 //   - note: 1-2 備考（旧シートと新シート。同じ文なら新は「同じ」）
+//   - mid: 旧シートと新シートの間にあるシートの 1-2 備考（2024 → 2026 の組なら 2025 年度シート）。訂正の理由が間のシートにだけ書かれ、新しいシートで消えていることがある
 //
 // 決まり:
 //   - 改訂かどうか・閾値は lifecycle.QualifyingRevisions（既定の Thresholds）をそのまま使い、ここでは判定し直さない
@@ -227,6 +228,11 @@ func main() {
 
 	projects := map[string]*project{}
 	need := map[int]map[string]bool{} // シート年度 → 予算事業ID
+	var sheetYears []int
+	for _, d := range dirs {
+		sheetYears = append(sheetYears, d.Year)
+	}
+	sort.Ints(sheetYears)
 	err := rs.Multi{Dirs: dirs}.Each(func(sheets []*rs.Sheet) error {
 		tl := lifecycle.Track(sheets, lifecycle.Thresholds{})
 		if len(want) > 0 && !want[tl.ID] {
@@ -238,7 +244,10 @@ func main() {
 		}
 		projects[tl.ID] = &project{name: tsv(tl.Latest.Project.Name), ministry: tsv(tl.Latest.Project.Ministry), revs: revs}
 		for _, r := range revs {
-			for _, y := range []int{r.OldSheet, r.NewSheet} {
+			for _, y := range sheetYears {
+				if y < r.OldSheet || y > r.NewSheet {
+					continue
+				}
 				if need[y] == nil {
 					need[y] = map[string]bool{}
 				}
@@ -333,6 +342,7 @@ func main() {
 		fmt.Println("# acct\t予算事業ID\t予算年度\t旧シート\t新シート\t会計区分／会計／勘定\t当初 旧\t当初 新\t補正 旧\t補正 新\t前年度から繰越し 旧\t前年度から繰越し 新\t予備費等 旧\t予備費等 新\t歳出予算現額 旧\t歳出予算現額 新\t執行額 旧\t執行額 新\t備考 旧\t備考 新\t場所 旧\t場所 新")
 		fmt.Println("# item\t予算事業ID\t予算年度\t旧シート\t新シート\t予算種別\t会計\t組織・勘定\t項\t目\t旧\t場所 旧\t新\t場所 新\t差（新−旧）")
 		fmt.Println("# note\t予算事業ID\t旧シート\t新シート\t1-2 備考 旧\t場所 旧\t1-2 備考 新\t場所 新")
+		fmt.Println("# mid\t予算事業ID\t旧シート\t新シート\t間のシート\t1-2 備考\t場所")
 	}
 	count := map[string]int{}
 	nrev := 0
@@ -475,6 +485,11 @@ func main() {
 				}
 				fmt.Printf("note\t%s\t%d\t%d\t%s\t%s\t%s\t%s\n",
 					id, pr.old, pr.new, raw(o.remark), refOf(pr.old, o.rec, "1-2"), raw(newText), refOf(pr.new, nw.rec, "1-2"))
+				for _, y := range sheetYears {
+					if m := remarks[sheetFY{id, y, 0}]; pr.old < y && y < pr.new && m.rec != 0 {
+						fmt.Printf("mid\t%s\t%d\t%d\t%d\t%s\t%s\n", id, pr.old, pr.new, y, raw(m.remark), refOf(y, m.rec, "1-2"))
+					}
+				}
 			}
 		}
 	}
