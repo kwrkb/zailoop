@@ -179,6 +179,8 @@ type Lifecycle struct {
 	Notes           []string   // 整合チェックの警告（rs の Issues を含む）
 
 	Related []rs.Related // 1-5 の関連事業（シートの記載どおり）
+	Laws    []LegalBasis // 1-3 の根拠法令（シートの記載どおり）
+	Plans   []rs.Plan    // 1-3 の関係する計画・通知等（シートの記載どおり）
 	// Obligations は 5-4 の国庫債務負担行為等による契約（シートの記載どおり）。
 	// 予算表の執行額や 5-1 の支出額とは別の欄なので、Years・判定・金額の集計には使わない。
 	Obligations []rs.Obligation
@@ -241,6 +243,7 @@ func Build(s *rs.Sheet, opt Options) *Lifecycle {
 	lc.ContractReasons = buildContractReasons(s)
 	lc.Spending = buildSpending(s, n)
 	lc.Related = s.Related
+	lc.Laws, lc.Plans = buildLaws(s), buildPlans(s)
 	lc.Obligations = s.Obligations
 	lc.AllZero = allZero(s.Budgets)
 	if lc.AllZero {

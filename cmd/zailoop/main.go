@@ -246,7 +246,7 @@ func checkHeaders(w io.Writer, csvDir string, year int) error {
 		return err
 	}
 	if len(missing) == 0 {
-		fmt.Fprintln(w, "zailoop が読む列: 9 表すべてそろっている")
+		fmt.Fprintln(w, "zailoop が読む列: 10 表すべてそろっている")
 		return nil
 	}
 	tables := make([]string, 0, len(missing))

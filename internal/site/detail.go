@@ -31,6 +31,11 @@ var funcs = template.FuncMap{
 	"reasonNote":     func() string { return render.ContractReasonNote },
 	"reasonCount":    render.ContractReasonCount,
 	"contractMethod": render.ContractMethod,
+	"basisCount":     render.LegalBasisCount,
+	"basisNote":      func() string { return render.LegalBasisNote },
+	"lawURL":         render.LawURL,
+	"sheetLink":      render.SheetURL,
+	"provision":      render.ProvisionText,
 	"metric": func(o lifecycle.OutcomeLine) string {
 		return render.MetricLabel(o)
 	},

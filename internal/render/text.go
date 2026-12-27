@@ -274,6 +274,7 @@ func text(p *printer, lc *lifecycle.Lifecycle) {
 			p.kv(r.Kind, fmt.Sprintf("%s（ID %s）", r.Name, r.ID))
 		}
 	}
+	legalBasis(p, lc)
 	if pr.Remarks != "" {
 		p.h("備考", fmt.Sprintf("%d年度シートの基本情報", lc.SheetYear))
 		p.f("  %s", pr.Remarks)

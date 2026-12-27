@@ -50,7 +50,7 @@ func csvHeader(path string) ([]string, error) {
 	return header, nil
 }
 
-// MissingColumns は zailoop が読む表（LoadSheet・Each と同じ 9 表）について、
+// MissingColumns は zailoop が読む表（LoadSheet・Each と同じ 10 表）について、
 // 必須の列のうち別名を考えてもヘッダにない列を、表番号ごとに返す。表のファイル自体が
 // なければ、その表は ["（ファイルなし）"] とする。すべてそろっていれば空。
 func (d Dir) MissingColumns() (map[string][]string, error) {
