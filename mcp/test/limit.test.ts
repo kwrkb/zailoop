@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import worker from "../src/index.ts";
-import { PERIOD_SECONDS } from "../src/limit.ts";
+import { clientKey, PERIOD_SECONDS } from "../src/limit.ts";
 
 const fixtures = join(import.meta.dirname, "fixtures");
 
@@ -35,17 +35,18 @@ function setup(perClient: number, total: number) {
       },
     },
   };
-  const send = (ip: string, path = "/mcp") =>
+  const one = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_project", arguments: { id: "884" } } });
+  const send = (ip: string, path = "/mcp", body = one) =>
     worker.fetch(
       new Request(`http://localhost${path}`, {
         method: "POST",
         headers: { host: "localhost", "cf-connecting-ip": ip, "content-type": "application/json", accept: "application/json, text/event-stream" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_project", arguments: { id: "884" } } }),
+        body,
       }),
       env as any,
       { waitUntil() {}, passThroughOnException() {} } as any,
     );
-  return { env, reads, send };
+  return { env, reads, send, one };
 }
 
 test("a client over its limit gets 429 before any data is read, without using up the total", async () => {
@@ -61,6 +62,36 @@ test("a client over its limit gets 429 before any data is read, without using up
   assert.equal(reads.length, before);
   assert.equal(env.TOTAL_LIMIT.counts.get("total"), 2);
   assert.equal((await send("192.0.2.2")).status, 200);
+});
+
+test("a JSON-RPC batch is refused before any data is read, but counted", async () => {
+  const { env, reads, send, one } = setup(100, 100);
+  const batches = [`[${one},${one}]`, ` \n\t[${one}]`, `\uFEFF[${one}]`, `${" ".repeat(200_000)}[${one}]`, "[]"];
+  for (const body of batches) {
+    const res = await send("192.0.2.1", "/mcp", body);
+    assert.equal(res.status, 400);
+    assert.match(((await res.json()) as any).error.message, /バッチ/);
+  }
+  assert.equal(reads.length, 0);
+  assert.equal(env.TOTAL_LIMIT.counts.get("total"), batches.length);
+  assert.equal((await send("192.0.2.1", "/mcp", ` ${one}`)).status, 200);
+});
+
+test("IPv6 clients are counted by their /64 prefix, IPv4 by address", async () => {
+  const { send } = setup(1, 100);
+  assert.equal((await send("2001:db8:1:2::1")).status, 200);
+  assert.equal((await send("2001:db8:1:2:aaaa:bbbb:cccc:dddd")).status, 429);
+  assert.equal((await send("2001:db8:1:3::1")).status, 200);
+  for (const [ip, key] of [
+    ["192.0.2.1", "192.0.2.1"],
+    ["::ffff:192.0.2.1", "192.0.2.1"],
+    ["2001:DB8:0001:0002:0:0:0:1", "2001:db8:1:2::/64"],
+    ["2001:db8::1", "2001:db8:0:0::/64"],
+    ["2001:db8::", "2001:db8:0:0::/64"],
+    ["2001:db8:0:0:1::", "2001:db8:0:0::/64"],
+    ["::1", "0:0:0:0::/64"],
+    ["unknown", "unknown"],
+  ] as const) assert.equal(clientKey(ip), key, ip);
 });
 
 test("the total limit applies across clients", async () => {

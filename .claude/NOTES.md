@@ -29,7 +29,7 @@
 
 - 別 Worker `zailoop-mcp`（`mcp/wrangler.jsonc`）。`public/data/v1/` を静的アセット（binding `ASSETS`、`run_worker_first`）として持ち、`/mcp` 以外は 404
 - `src/index.ts` 入口（`agents/mcp/server` の `createMcpHandler`、リクエストごとにサーバを作る stateless 方式）、`src/server.ts` ツールの登録と入力の検証（zod）。`createServer` は meta.json の cautions・verdicts・states を接続時の instructions に足す（読めなければ固定の文だけで接続し、データの問題はツールが返す）。応答には出現した状態のラベルだけを返す、`src/tools.ts` ツールの中身（SDK に依存しない）、`src/data.ts` JSON の型と読み込み（meta / index / search は isolate 内で使い回す）
-- 呼び出し回数の上限は `src/limit.ts`（`/mcp` だけ。接続元の IP ごと → 全体の順に数え、超えたら 429 と `Retry-After`）。回数は `wrangler.jsonc` の `ratelimits`。Cloudflare の拠点ごとの概数。`period` を変えたら `PERIOD_SECONDS` も揃える（テストで照合）。止めた呼び出しもリクエスト数としては課金される
+- 呼び出し回数の上限は `src/limit.ts`（`/mcp` だけ。接続元の IP ごと（IPv6 は /64 ごと）→ 全体の順に数え、超えたら 429 と `Retry-After`。JSON-RPC のバッチは 400）。回数は `wrangler.jsonc` の `ratelimits`。Cloudflare の拠点ごとの概数。`period` を変えたら `PERIOD_SECONDS` も揃える（テストで照合）。止めた呼び出しもリクエスト数としては課金される
 - 出典の `sources` は既定で `{sheetYear, tables}`（表番号だけ）、`includeSources: true` で JSON の `files`（ファイル名）をそのまま返す（`tools.ts` の `sourcesFor`）
 - `search_projects` の `law` は search.json の `laws[]` だけを見る（`lawMatcher`。15 文字の法令ID なら完全一致、ほかは法令名の部分一致）。`query` は根拠法令を見ない
 - `search_projects` の絞り込み: `ministry`・`signal`・`verdict`・`loopSheetYear`（後の 2 つは index の `prevLoop`）。一致した欄の原文抜粋 `matches` は `matchingPassages`（欄ごとに最初に見つかった語の 1 件、正規化前の原文に位置を戻す）。長い配列は `cap()` で先頭 `MAX_ITEMS` 件
