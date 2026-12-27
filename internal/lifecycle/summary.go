@@ -9,6 +9,7 @@ type Summary struct {
 	Name      string
 	Ministry  string
 	Category  string
+	Laws      []LegalBasis // 根拠法令（検索用。シートの記載どおり）
 
 	Request       rs.Yen // ① FY N 概算要求
 	Initial       rs.Yen // ② FY N 当初
@@ -50,7 +51,7 @@ type Summary struct {
 // Summarize は Lifecycle から一覧用サマリを作る。
 func Summarize(lc *Lifecycle, th Thresholds) Summary {
 	sm := Summary{
-		ID: lc.Project.ID, SheetYear: lc.SheetYear, Name: lc.Project.Name, Ministry: lc.Project.Ministry, Category: lc.Project.Category,
+		ID: lc.Project.ID, SheetYear: lc.SheetYear, Name: lc.Project.Name, Ministry: lc.Project.Ministry, Category: lc.Project.Category, Laws: lc.Laws,
 		Request: lc.Request.Amount, Initial: lc.Enacted.Initial, Supplementary: lc.Enacted.Supplementary, Current: lc.Enacted.Current,
 		Executed: lc.Execution.Executed, ExecRate: lc.Execution.Rate, ExecState: lc.Execution.State,
 		CarriedOut: lc.Settlement.CarriedOut, Unused: lc.Settlement.Unused, UnusedDiff: lc.Settlement.Diff, UnusedState: lc.Settlement.UnusedState,

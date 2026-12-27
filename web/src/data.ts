@@ -33,6 +33,8 @@ export interface Meta {
   ministries: string[];
   categories: string[];
   reflections: string[];
+  /** 根拠法令の記載 [法令名, 法令ID]。法令ID は形式どおりのものだけで、ほかは空 */
+  laws: [string, string][];
   signals: SignalMeta[];
   thresholds: Thresholds;
   sheetYears: number[];
@@ -77,6 +79,8 @@ export interface RawRow {
   /** 過去の閉じたループ [シート年度, 反映状況の添字+1, FY S 当初, FY S+1 当初, 判定, S+1 の反映状況の添字+1] */
   pl?: [number, number, number | null, number | null, number, number][];
   rn?: boolean;
+  /** 根拠法令（meta.laws の添字） */
+  lw?: number[];
   sy?: number;
 }
 
@@ -123,6 +127,8 @@ export interface Row {
   /** prevReflection などより前の閉じたループ（シート年度の昇順） */
   pastLoops: LoopRec[];
   renamed: boolean;
+  /** 根拠法令（meta.laws の添字）。最新シートの記載 */
+  laws: number[];
   /** この行の最新シートの事業年度。meta.sheetYear より古ければ実績年度もずれる */
   sheetYear: number;
   /** この行の実績年度（sheetYear − 1） */
@@ -220,6 +226,7 @@ export function decodeRow(r: RawRow, meta: Meta): Row {
       nextReflection: nextRefl > 0 ? (meta.reflections[nextRefl - 1] ?? "") : "",
     })),
     renamed: r.rn ?? false,
+    laws: r.lw ?? [],
     sheetYear: r.sy ?? meta.sheetYear,
     actualYear: (r.sy ?? meta.sheetYear) - 1,
   };

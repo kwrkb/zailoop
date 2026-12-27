@@ -9,13 +9,13 @@ index.html に埋め込んでいる一覧 JSON（キーが `n`, `rq` などの�
 ```
 <dir>/data/v1/meta.json       付帯情報（出典・注記・コードの定義・閾値・読み方の注意）
 <dir>/data/v1/index.json      全事業の一覧（1 事業 1 行、最新シート基準）
-<dir>/data/v1/search.json     全文検索用（事業名〔変わった事業は古い名前も〕・府省庁・局・目的・概要）
+<dir>/data/v1/search.json     全文検索用（事業名〔変わった事業は古い名前も〕・府省庁・局・目的・概要・根拠法令）
 <dir>/data/v1/p/<ID>.json     事業ごとの詳細（年度ごとの推移・ループ・最新シートの各段階）
 ```
 
 - どのファイルも先頭に `schema`（`zailoop.v1.meta` / `.index` / `.search` / `.project`）、`generated`（RFC 3339）、`attribution`（`render.Attribution`）、`disclaimer`（`render.Disclaimer`）を持つ。1 ファイルだけ渡されても、出典と注記が落ちないようにするため
 - 互換を壊す変更をするときは、`v2` を別のパスに並べて出す
-- 目的・概要を一覧に入れないのは大きさのため。3 年結合の実データで、index.json は約 5.9MB、search.json は約 8.6MB（2026-12-13 実測）
+- 目的・概要を一覧に入れないのは大きさのため。3 年結合の実データで、index.json は約 5.9MB、search.json は約 9.2MB（2026-12-27 実測）。search.json の `laws[]`（`name` / `lawId`）は `latest.laws` と同じ値で、条・項・号と URL は除く
 
 ## 値の書き方
 

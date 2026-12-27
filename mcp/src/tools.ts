@@ -39,7 +39,9 @@ function labels(codes: string[], defs: Code[]): { code: string; label: string }[
 // ---- search_projects ----
 
 export interface SearchArgs {
-  query: string;
+  /** query と law の少なくとも一方 */
+  query?: string;
+  law?: string;
   ministry?: string;
   signal?: string;
   verdict?: string;
@@ -66,11 +68,14 @@ export interface SearchHit {
   matchedIn: string[];
   matches: { field: string; term: string; excerpt: string }[];
   purposeExcerpt: string;
+  /** law に一致した根拠法令の記載（law を指定しなければ空） */
+  matchedLaws: { name: string; lawId: string }[];
   url: string;
 }
 
 export interface SearchResult extends Provenance {
-  query: string;
+  query: string | null;
+  law: string | null;
   terms: string[];
   ministry: string | null;
   signal: string | null;
@@ -168,6 +173,21 @@ export function terms(query: string): string[] {
   return out.slice(0, MAX_TERMS);
 }
 
+const normalizedLaws = new WeakMap<{ name: string }, string>();
+
+/** 根拠法令の記載のうち law に合うもの。法令ID の形なら完全一致、ほかは法令名の部分一致（一覧の絞り込みと同じ）。 */
+function lawMatcher(law: string): (row: SearchRow) => { name: string; lawId: string }[] {
+  const id = law.normalize("NFKC").trim().toUpperCase();
+  if (/^[0-9]{3}[0-9A-Z]{12}$/.test(id)) return (row) => (row.laws ?? []).filter((l) => l.lawId === id);
+  const name = normalize(law);
+  return (row) =>
+    (row.laws ?? []).filter((l) => {
+      let n = normalizedLaws.get(l);
+      if (n === undefined) normalizedLaws.set(l, (n = normalize(l.name)));
+      return name !== "" && n.includes(name);
+    });
+}
+
 export async function searchProjects(cache: Cache, args: SearchArgs): Promise<SearchResult> {
   const [meta, index, search] = await Promise.all([cache.must<Meta>("meta.json"), cache.must<Index>("index.json"), cache.must<Search>("search.json")]);
   for (const [value, defs, name] of [[args.signal, meta.signals, "signal"], [args.verdict, meta.verdicts, "verdict"]] as const) {
@@ -175,18 +195,23 @@ export async function searchProjects(cache: Cache, args: SearchArgs): Promise<Se
       throw new NotFoundError(`${name} のコード「${value}」はありません。指定できるコード: ${defs.map((d) => d.code).join(", ")}`);
     }
   }
-  const ts = terms(args.query);
+  if (!args.query && !args.law) throw new NotFoundError("query（探す語）か law（根拠法令の法令名・法令ID）のどちらかを指定してください。");
+  if (args.law && !search.rows.some((r) => r.laws)) throw new NotFoundError("このデータには根拠法令が入っていないので、law では探せません。");
+  const matchLaws = args.law ? lawMatcher(args.law) : null;
+  const ts = terms(args.query ?? "");
   const ministry = args.ministry ? normalize(args.ministry) : "";
   const limit = Math.min(Math.max(args.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
   const offset = Math.max(args.offset ?? 0, 0);
   const rows = new Map<string, IndexRow>(index.rows.map((r) => [r.id, r]));
-  const hits: { p: Prepared; rank: number; matched: string[] }[] = [];
+  const hits: { p: Prepared; rank: number; matched: string[]; laws: { name: string; lawId: string }[] }[] = [];
   for (const p of prepare(search)) {
     if (ministry && !p.fields[1][1].includes(ministry)) continue;
     const row = rows.get(p.row.id);
     if (args.signal !== undefined && !row?.signals.includes(args.signal)) continue;
     if (args.verdict !== undefined && row?.prevLoop?.verdict.code !== args.verdict) continue;
     if (args.loopSheetYear !== undefined && row?.prevLoop?.sheetYear !== args.loopSheetYear) continue;
+    const laws = matchLaws ? matchLaws(p.row) : [];
+    if (matchLaws && laws.length === 0) continue;
     const matched = new Set<string>();
     let all = true;
     let inName = 0;
@@ -204,16 +229,17 @@ export async function searchProjects(cache: Cache, args: SearchArgs): Promise<Se
         break;
       }
     }
-    if (!all || ts.length === 0) continue;
+    if (!all || (args.query && ts.length === 0)) continue;
     // 事業名にすべての語がある事業を先に、次に事業名に一部の語がある事業、残りは目的・概要などだけで一致
     const rank = inName === ts.length ? 0 : inName > 0 ? 1 : 2;
-    hits.push({ p, rank, matched: [...matched] });
+    hits.push({ p, rank, matched: [...matched], laws });
   }
   hits.sort((a, b) => a.rank - b.rank || Number(a.p.row.id) - Number(b.p.row.id));
   const page = hits.slice(offset, offset + limit);
   return {
     ...provenance(meta),
-    query: args.query,
+    query: args.query ?? null,
+    law: args.law ?? null,
     terms: ts,
     ministry: args.ministry ?? null,
     signal: args.signal ?? null,
@@ -223,7 +249,7 @@ export async function searchProjects(cache: Cache, args: SearchArgs): Promise<Se
     offset,
     limit,
     nextOffset: offset + limit < hits.length ? offset + limit : null,
-    results: page.map(({ p, matched }) => {
+    results: page.map(({ p, matched, laws }) => {
       const r = rows.get(p.row.id);
       return {
         id: p.row.id,
@@ -243,11 +269,12 @@ export async function searchProjects(cache: Cache, args: SearchArgs): Promise<Se
         matchedIn: matched,
         matches: matchingPassages(p.row, matched, ts),
         purposeExcerpt: p.row.purpose.length > EXCERPT ? p.row.purpose.slice(0, EXCERPT) + "…" : p.row.purpose,
+        matchedLaws: laws.map(({ name, lawId }) => ({ name, lawId })),
         url: r?.url ?? meta.detailURL.replace("{id}", p.row.id),
       };
     }),
     note:
-      "語はすべて含む事業だけを返す（AND）。事業名・府省庁・局・目的・概要の文字列一致で、意味の近さは見ない。initial・current・executed・execRate・unused は actualFY（執行が確定した最新の予算年度）の当初予算・歳出予算現額・執行額・執行率（小数）・不用相当額（円）。actualFY は事業ごとに違うことがあるので、比べるときは揃える。signals は zailoop 独自の兆候で、調べる入口。詳しくは get_project / get_lifecycle を使う。",
+      "語はすべて含む事業だけを返す（AND）。事業名・府省庁・局・目的・概要の文字列一致で、意味の近さは見ない。law は最新シートの根拠法令の欄だけを見て、法令ID なら完全一致、ほかは法令名の部分一致。法令ID で探すと、法令ID の記載がない・形式の崩れた事業は含まれないので、法令名でも探す。略称や書き方の違いは補わない。initial・current・executed・execRate・unused は actualFY（執行が確定した最新の予算年度）の当初予算・歳出予算現額・執行額・執行率（小数）・不用相当額（円）。actualFY は事業ごとに違うことがあるので、比べるときは揃える。signals は zailoop 独自の兆候で、調べる入口。詳しくは get_project / get_lifecycle を使う。",
   };
 }
 

@@ -64,15 +64,15 @@ function main() {
     (e) => {
       const t = e.target as HTMLInputElement;
       if (t.type === "search") {
-        focusedName = "search";
+        focusedName = t.name;
         focusedPos = t.selectionStart ?? t.value.length;
       }
     },
     true,
   );
   function restoreFocus(el: HTMLElement) {
-    if (focusedName !== "search") return;
-    const input = el.querySelector<HTMLInputElement>('input[type="search"]');
+    if (focusedName === null) return;
+    const input = [...el.querySelectorAll<HTMLInputElement>('input[type="search"]')].find((x) => x.name === focusedName);
     if (input) {
       input.focus();
       input.setSelectionRange(focusedPos, focusedPos);
@@ -87,7 +87,7 @@ function main() {
   const toList = (t: HTMLInputElement) => {
     // 変換確定の後に input が続くブラウザでは、移った後の空の欄で二度目が来るので何もしない
     if (t.value === "") return;
-    focusedName = "search";
+    focusedName = "q";
     focusedPos = t.value.length;
     history.pushState(null, "", buildHash("list", new URLSearchParams({ q: t.value })));
     t.value = "";
@@ -103,6 +103,8 @@ function main() {
   window.addEventListener("hashchange", render);
   window.addEventListener("popstate", render);
   render();
+  // 詳細ページの「この法令の事業一覧」から開いたときは、概要の下にある結果まで送る
+  if (parseHash(location.hash).params.has("law")) document.getElementById("list-h")?.scrollIntoView();
 }
 
 main();

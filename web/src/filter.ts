@@ -21,10 +21,29 @@ export function parseSignalParam(v: string | null): string[] {
   return out;
 }
 
+/** 検索語が法令ID の形（数字 3 桁＋英大文字か数字 12 文字）なら、その ID。違えば空。 */
+export function lawIdOf(q: string): string {
+  const id = q.normalize("NFKC").trim().toUpperCase();
+  return /^[0-9]{3}[0-9A-Z]{12}$/.test(id) ? id : "";
+}
+
+/** 検索語に合う根拠法令（meta.laws の添字）。法令ID なら完全一致、ほかは法令名の部分一致。 */
+export function matchLaws(laws: [string, string][], q: string): Set<number> {
+  const id = lawIdOf(q);
+  const name = normalize(q);
+  const out = new Set<number>();
+  laws.forEach(([n, i], k) => {
+    if (id ? i === id : name !== "" && normalize(n).includes(name)) out.add(k);
+  });
+  return out;
+}
+
 export interface Filter {
   q?: string;
   ministry?: string;
   category?: string;
+  /** この根拠法令（meta.laws の添字）のどれかが書かれた行だけ */
+  laws?: Set<number>;
   /** 指定した signal code のいずれか（mode=or）／すべて（mode=and）を持つ行だけ */
   signals?: string[];
   mode?: "or" | "and";
@@ -36,6 +55,7 @@ export function applyFilter(rows: Row[], f: Filter): Row[] {
   return rows.filter((r) => {
     if (f.ministry && r.ministry !== f.ministry) return false;
     if (f.category && r.category !== f.category) return false;
+    if (f.laws && !r.laws.some((i) => f.laws!.has(i))) return false;
     if (q && r.id !== q && !normalize(r.name).includes(q)) return false;
     if (sigs.length > 0) {
       const has = sigs.map((c) => r.signalCodes.includes(c));
